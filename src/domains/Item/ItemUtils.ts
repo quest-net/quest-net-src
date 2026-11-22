@@ -94,4 +94,65 @@ export const ItemUtils = {
 			actor.Equipment.find((s) => s.Id === templateId)
 		);
 	},
+
+	/**
+	 * Index of the slot an item action targets. With `instanceId`, only that exact
+	 * copy matches (-1 if it's gone, so a stale click never hits another copy).
+	 * Without it, the first copy of the template -- the pre-3.3.0 behavior that
+	 * name-based scripts still rely on.
+	 */
+	findSlotIndex(
+		slots: Array<InventorySlot | EquipmentSlot>,
+		itemId: string,
+		instanceId?: string
+	): number {
+		return instanceId
+			? slots.findIndex((s) => s.InstanceId === instanceId && s.Id === itemId)
+			: slots.findIndex((s) => s.Id === itemId);
+	},
+
+	/** Copies that are exactly the same (template, uses, script state) share a key. */
+	stackKey(slot: InventorySlot | EquipmentSlot): string {
+		const vars = Object.entries(slot.ScriptVars ?? {}).sort(([a], [b]) =>
+			a < b ? -1 : a > b ? 1 : 0
+		);
+		return JSON.stringify([slot.Id, slot.UsesLeft ?? null, vars]);
+	},
+
+	/**
+	 * Group exactly identical copies for display, in first-seen order. Each
+	 * group's `slot` is its first copy, which is what the group's actions target.
+	 */
+	groupIdenticalSlots<T extends InventorySlot | EquipmentSlot>(
+		slots: T[]
+	): Array<{ slot: T; count: number }> {
+		const groups = new Map<string, { slot: T; count: number }>();
+		for (const slot of slots) {
+			const key = ItemUtils.stackKey(slot);
+			const group = groups.get(key);
+			if (group) group.count++;
+			else groups.set(key, { slot, count: 1 });
+		}
+		return [...groups.values()];
+	},
 };
+
+// Self-check: identical copies stack, a different uses count or script state doesn't.
+{
+	const g = ItemUtils.groupIdenticalSlots([
+		{ Id: "coin" },
+		{ Id: "potion", UsesLeft: 1 },
+		{ Id: "coin" },
+		{ Id: "potion", UsesLeft: 0 },
+		{ Id: "potion", UsesLeft: 1, ScriptVars: { a: 1, b: 2 } },
+		{ Id: "potion", UsesLeft: 1, ScriptVars: { b: 2, a: 1 } },
+	]);
+	console.assert(
+		g.length === 4 &&
+			g[0].count === 2 &&
+			g[1].count === 1 &&
+			g[2].count === 1 &&
+			g[3].count === 2,
+		"[ItemUtils] groupIdenticalSlots self-check failed"
+	);
+}

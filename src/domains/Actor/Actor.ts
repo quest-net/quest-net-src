@@ -119,14 +119,20 @@ export interface AttributeSlot {
 }
 
 export interface InventorySlot {
+	/** The item TEMPLATE Id (which item this is), not this copy's identity. */
 	Id: string;
+	/** This copy's identity, unique within its list. Absent on pre-3.3.0 data. */
+	InstanceId?: string;
 	UsesLeft?: number;
 	/** Per-instance script scratch (`this.vars` when this slot is the host). */
 	ScriptVars?: ScriptVars;
 }
 
 export interface EquipmentSlot {
+	/** The item TEMPLATE Id (which item this is), not this copy's identity. */
 	Id: string;
+	/** This copy's identity, unique within its list. Absent on pre-3.3.0 data. */
+	InstanceId?: string;
 	UsesLeft?: number;
 	/** Per-instance script scratch (`this.vars` when this slot is the host). */
 	ScriptVars?: ScriptVars;

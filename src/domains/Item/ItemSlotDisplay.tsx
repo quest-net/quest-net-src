@@ -38,10 +38,17 @@ interface ItemSlotDisplayProps {
 export function ItemSlotDisplay({
 	isOpen,
 	onClose,
-	slot,
+	slot: openedSlot,
 	actor,
 	mode,
 }: ItemSlotDisplayProps) {
+	// Follow the live copy (the opened slot is a snapshot), so uses stay current.
+	const slot =
+		(openedSlot.InstanceId &&
+			[...actor.Inventory, ...actor.Equipment].find(
+				(s) => s.InstanceId === openedSlot.InstanceId
+			)) ||
+		openedSlot;
 	const context = useQuestContext();
 	const { actionService } = useActionService();
 	const campaign = CampaignUtils.getActiveCampaign(context);
@@ -121,14 +128,14 @@ export function ItemSlotDisplay({
 						onResolve: (result) =>
 							actionService?.execute("item:use", {
 								actorId: actor.Id,
-								itemId: slot.Id,
+								itemId: slot.Id, instanceId: slot.InstanceId,
 								...targetResultToParams(result),
 							}),
 					});
 				} else {
 					actionService?.execute("item:use", {
 						actorId: actor.Id,
-						itemId: slot.Id,
+						itemId: slot.Id, instanceId: slot.InstanceId,
 					});
 				}
 			},
@@ -145,7 +152,7 @@ export function ItemSlotDisplay({
 			onRun: () =>
 				actionService?.execute("item:equip", {
 					actorId: actor.Id,
-					itemId: slot.Id,
+					itemId: slot.Id, instanceId: slot.InstanceId,
 				}),
 		});
 	}
@@ -160,7 +167,7 @@ export function ItemSlotDisplay({
 			onRun: () =>
 				actionService?.execute("item:unequip", {
 					actorId: actor.Id,
-					itemId: slot.Id,
+					itemId: slot.Id, instanceId: slot.InstanceId,
 				}),
 		});
 	}
@@ -180,13 +187,13 @@ export function ItemSlotDisplay({
 					actionService?.execute("sharedInventory:transferItem", {
 						sourceInventoryId: actor.Id,
 						targetId: targetActorId,
-						itemId: slot.Id,
+						itemId: slot.Id, instanceId: slot.InstanceId,
 					});
 				} else {
 					actionService?.execute("item:transfer", {
 						sourceActorId: actor.Id,
 						targetId: targetActorId,
-						itemId: slot.Id,
+						itemId: slot.Id, instanceId: slot.InstanceId,
 					});
 				}
 			},
@@ -205,7 +212,7 @@ export function ItemSlotDisplay({
 			onRun: () =>
 				actionService?.execute("item:drop", {
 					actorId: actor.Id,
-					itemId: slot.Id,
+					itemId: slot.Id, instanceId: slot.InstanceId,
 				}),
 		});
 	}
@@ -222,12 +229,12 @@ export function ItemSlotDisplay({
 			if (isShared) {
 				actionService?.execute("sharedInventory:discardItem", {
 					inventoryId: actor.Id,
-					itemId: slot.Id,
+					itemId: slot.Id, instanceId: slot.InstanceId,
 				});
 			} else {
 				actionService?.execute("item:discard", {
 					actorId: actor.Id,
-					itemId: slot.Id,
+					itemId: slot.Id, instanceId: slot.InstanceId,
 				});
 			}
 		},
@@ -279,7 +286,7 @@ export function ItemSlotDisplay({
 						onCommit: (value) =>
 							actionService?.execute("item:adjustUses", {
 								actorId: actor.Id,
-								itemId: slot.Id,
+								itemId: slot.Id, instanceId: slot.InstanceId,
 								usesLeft: value,
 							}),
 				  }

@@ -390,7 +390,11 @@ function collectSlotMatches(
 				varsOwner: slot,
 				templateKey: SLOT_TEMPLATE_KEY[collection],
 			},
-			`slot:${actor.Id}:${collection}:${slot.Id}:${n}`,
+			// InstanceId (3.3.0+) survives earlier copies being removed; the
+			// occurrence index is the fallback for slots without one.
+			`slot:${actor.Id}:${collection}:${slot.Id}:${
+				(slot as { InstanceId?: string }).InstanceId ?? n
+			}`,
 			phase
 		);
 	}

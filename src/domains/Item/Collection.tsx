@@ -10,6 +10,7 @@ import { ItemEdit } from "./Edit";
 import { FormDrawer } from "../../components/ui/FormDrawer";
 import { useAnimatedDrawer } from "../../hooks/useAnimatedDrawer";
 import { formatSlotDetails } from "../Actor/ActorCostUtils";
+import { ItemUtils } from "./ItemUtils";
 
 interface ItemCollectionProps {
 	actor: Actor;
@@ -28,17 +29,18 @@ export function ItemCollection({ actor, mode }: ItemCollectionProps) {
 	// Get the appropriate slots based on mode
 	const slots = mode === "inventory" ? actor.Inventory : actor.Equipment;
 
-	// Map slots to CollectionViewItem format
-	const items: CollectionViewItem[] = slots
-    .map((slot, index) => {
+	// Stack exactly identical copies; each card targets its stack's first copy.
+	const items: CollectionViewItem[] = ItemUtils.groupIdenticalSlots(slots)
+    .map(({ slot, count }, index) => {
         const item = campaign.ItemTemplates.find((t) => t.Id === slot.Id);
         if (!item) return null;
 
         const details = formatSlotDetails(slot, item, campaign.Settings);
 
         return {
-            id: `${slot.Id}-${index}`,
+            id: slot.InstanceId ?? `${slot.Id}-${index}`,
             label: item.Name,
+            quantity: count,
             details,
             description: item.Description,
             imageId: item.Image,

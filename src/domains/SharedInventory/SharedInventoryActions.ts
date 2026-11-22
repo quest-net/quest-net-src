@@ -3,6 +3,7 @@
 import { Context } from "../Context/Context";
 import { CampaignUtils } from "../Campaign/CampaignUtils";
 import { LogActions } from "../Log/LogActions";
+import { ItemUtils } from "../Item/ItemUtils";
 
 export const SharedInventoryActions = {
     /**
@@ -13,6 +14,7 @@ export const SharedInventoryActions = {
             sourceInventoryId: string;
             targetId: string; // Could be an ActorId or a SharedInventoryId
             itemId: string;
+            instanceId?: string;
         },
         context: Context
     ): void {
@@ -28,15 +30,21 @@ export const SharedInventoryActions = {
         }
 
         // Find the item in source
-        const sourceSlotIndex = sourceInv.Inventory.findIndex(
-            (s) => s.Id === params.itemId
+        const sourceSlotIndex = ItemUtils.findSlotIndex(
+            sourceInv.Inventory,
+            params.itemId,
+            params.instanceId
         );
         if (sourceSlotIndex === -1) {
             console.error(`Item ${params.itemId} not found in source inventory`);
             return;
         }
 
-        const slotToTransfer = sourceInv.Inventory[sourceSlotIndex];
+        // Fresh InstanceId so it stays unique within the target's list.
+        const slotToTransfer = {
+            ...sourceInv.Inventory[sourceSlotIndex],
+            InstanceId: crypto.randomUUID(),
+        };
         const itemDef = campaign.ItemTemplates.find((i) => i.Id === params.itemId);
 
         // Resolve target
@@ -84,6 +92,7 @@ export const SharedInventoryActions = {
         params: {
             inventoryId: string;
             itemId: string;
+            instanceId?: string;
         },
         context: Context
     ): void {
@@ -97,7 +106,7 @@ export const SharedInventoryActions = {
             return;
         }
 
-        const slotIndex = inv.Inventory.findIndex((s) => s.Id === params.itemId);
+        const slotIndex = ItemUtils.findSlotIndex(inv.Inventory, params.itemId, params.instanceId);
         if (slotIndex === -1) {
             console.error(`Item ${params.itemId} not found in inventory`);
             return;

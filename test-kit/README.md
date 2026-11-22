@@ -14,7 +14,9 @@ node test-kit/run.mjs --seed                         # rebuild kitchen-sink.json
 Scenarios live in `test-kit/scenarios/`; `new-campaign-terrains.mjs` (run with
 `--players 0`) guards new and restored campaigns keeping their terrain voxels,
 `owned-actors.mjs` covers owned actors, `script-scope.mjs` (`--players 0`)
-covers script `Scope` and the 3.2.0 migration, `inspect-tab.mjs` clicks the real
+covers script `Scope` and the 3.2.0 migration, `item-stacking.mjs`
+(`--players 1`) covers item copy `InstanceId`s (the 3.3.0 migration, exact-copy
+item actions, and identical copies stacking in the Inventory panel), `inspect-tab.mjs` clicks the real
 Party/Overview panels to guard the first inspect landing on the Inspector tab,
 `spawn-displacement.mjs` (`--players 0`) guards an actor bumped by a spawn
 landing beside it rather than at the map center,

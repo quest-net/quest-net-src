@@ -15,6 +15,7 @@ import { removeStatOverflowV290Migration } from "./v2_9_0_removeStatOverflow";
 import { voxelBytesV2100Migration } from "./v2_10_0_voxelBytes";
 import { terrainOpfsV2110Migration } from "./v2_11_0_terrainOpfs";
 import { scriptScopeAnyV320Migration } from "./v3_2_0_scriptScopeAny";
+import { slotInstanceIdsV330Migration } from "./v3_3_0_slotInstanceIds";
 
 /**
  * Ordered list of campaign-level migrations, sorted ascending by version.
@@ -37,4 +38,5 @@ export const campaignMigrations: Migration[] = [
 	voxelBytesV2100Migration,
 	terrainOpfsV2110Migration,
 	scriptScopeAnyV320Migration,
+	slotInstanceIdsV330Migration,
 ];

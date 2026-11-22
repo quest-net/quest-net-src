@@ -7,6 +7,7 @@ import { SharedInventory } from "./SharedInventory";
 import { useActionService } from "../../services/Actions/ActionServiceProvider";
 import { StatBar } from "../../components/widgets/StatBar";
 import { ItemSlotDisplay } from "../Item/ItemSlotDisplay";
+import { ItemUtils } from "../Item/ItemUtils";
 import { ActorPicker } from "../../components/pickers/ActorPicker";
 import { ToggleButton } from "../../components/ui/ToggleButton";
 import { resolveStats } from "../Actor/ActorResolvers";
@@ -178,7 +179,7 @@ export function SharedInventoryDisplay({
                         <EmptyState compact>Empty</EmptyState>
                     ) : (
                         <div className="space-y-2">
-                            {inventory.Inventory.map((slot, index) => {
+                            {ItemUtils.groupIdenticalSlots(inventory.Inventory).map(({ slot, count }, index) => {
                                 const template = campaign.ItemTemplates.find(
                                     (t) => t.Id === slot.Id
                                 );
@@ -191,7 +192,7 @@ export function SharedInventoryDisplay({
 
                                 return (
                                     <button
-                                        key={slot.Id + index}
+                                        key={slot.InstanceId ?? slot.Id + index}
                                         className="btn btn-ghost w-full justify-start gap-2 h-auto py-2 px-3"
                                         onClick={() => {
                                             setSelectedSlot(slot);
@@ -200,6 +201,7 @@ export function SharedInventoryDisplay({
                                     >
                                         <span className="icon-[mdi--package-variant] w-4 h-4 opacity-70" />
                                         <span className="flex-1 text-left text-sm">{template.Name}</span>
+                                        {count > 1 && <span className="badge badge-neutral badge-sm font-bold">×{count}</span>}
                                         {usesText && <span className="text-xs opacity-70">{usesText}</span>}
                                     </button>
                                 );

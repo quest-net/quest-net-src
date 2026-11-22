@@ -21,6 +21,7 @@ export interface CollectionViewItem {
 	iconColor?: string; // Icon color
 	badge?: string; // Small badge text (e.g., "∞", "2 turns")
 	badgeColor?: string; // Badge color (DaisyUI classes: badge-primary, badge-success, etc.)
+	quantity?: number; // Stack size; shown as "×N" when above 1
 	actions?: CollectionAction[];
 	onClick?: () => void; // Optional click handler for the item itself
 	onEdit?: () => void; // When set, renders a floating edit button (caller gates visibility)
@@ -302,6 +303,11 @@ function CollectionCard({ item }: CollectionCardProps) {
 						<span className="icon-[mdi--image-off] w-12 h-12 opacity-70"></span>
 					)}
 				</div>
+				{item.quantity !== undefined && item.quantity > 1 && (
+					<span className="badge badge-neutral font-bold absolute bottom-2 right-6 z-10">
+						×{item.quantity}
+					</span>
+				)}
 			</figure>
 
 			<div className="px-4 py-1">
@@ -409,6 +415,11 @@ function CollectionRow({ item }: CollectionRowProps) {
 				<div className="flex-1 min-w-0">
 					<div className="flex items-center gap-2 mb-1">
 						<h3 className="font-bold text-lg">{item.label}</h3>
+						{item.quantity !== undefined && item.quantity > 1 && (
+							<span className="badge badge-neutral badge-sm font-bold">
+								×{item.quantity}
+							</span>
+						)}
 						{item.badge && (
 							<span
 								className={`badge ${item.badgeColor || "badge-neutral"} badge-sm`}

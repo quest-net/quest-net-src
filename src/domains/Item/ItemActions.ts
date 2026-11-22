@@ -7,7 +7,7 @@ import { Item } from "./Item";
 import { Actor, Position } from "../Actor/Actor";
 import { setActorHidden } from "../Actor/ActorVisibilityUtils";
 import { rollDiceFormula, getRollOutcome } from "../../utils/DiceUtils";
-import { syncItemSlotsAfterEdit } from "./ItemUtils";
+import { ItemUtils, syncItemSlotsAfterEdit } from "./ItemUtils";
 import { getAllActors, applyActionCost, applyStatCost, describeUseTarget } from "../Actor/ActorUtils";
 import { createItemEntity, createItemEntityFromTemplate, getItemDataFromEntity, isItemEntity } from "./ItemDropUtils";
 import { VoxelTerrainUtils } from "../VoxelTerrain/VoxelTerrainUtils";
@@ -157,6 +157,7 @@ export const ItemActions = {
 				for (let i = 0; i < count; i++) {
 					actor.Inventory.push({
 						Id: itemId,
+						InstanceId: crypto.randomUUID(),
 						UsesLeft: itemTemplate.MaxUses, // undefined if MaxUses is undefined
 					});
 					totalGiven++;
@@ -195,6 +196,7 @@ export const ItemActions = {
 			sourceActorId: string;
 			targetId: string; // Could be an ActorId or a SharedInventoryId
 			itemId: string;
+			instanceId?: string;
 		},
 		context: Context
 	): void {
@@ -238,15 +240,18 @@ export const ItemActions = {
 		const itemName = itemTemplate?.Name || "Unknown Item";
 
 		// Try to find and remove from source's inventory first
-		const inventoryIndex = sourceActor.Inventory.findIndex(
-			(s) => s.Id === params.itemId
+		const inventoryIndex = ItemUtils.findSlotIndex(
+			sourceActor.Inventory,
+			params.itemId,
+			params.instanceId
 		);
 		if (inventoryIndex !== -1 && targetInventory) {
 			// Remove from source inventory
 			const [slot] = sourceActor.Inventory.splice(inventoryIndex, 1);
 
-			// Add to target inventory
-			targetInventory.push(slot);
+			// Fresh InstanceId: copies of one template (e.g. two spawned goblins)
+			// share slot Ids, which must stay unique within the target's list.
+			targetInventory.push({ ...slot, InstanceId: crypto.randomUUID() });
 
 			LogActions.create(
 				{
@@ -263,15 +268,17 @@ export const ItemActions = {
 		}
 
 		// If not in inventory, try equipment
-		const equipmentIndex = sourceActor.Equipment.findIndex(
-			(s) => s.Id === params.itemId
+		const equipmentIndex = ItemUtils.findSlotIndex(
+			sourceActor.Equipment,
+			params.itemId,
+			params.instanceId
 		);
 		if (equipmentIndex !== -1 && targetInventory) {
 			// Remove from source equipment
 			const [slot] = sourceActor.Equipment.splice(equipmentIndex, 1);
 
-			// Add to target inventory (not equipment)
-			targetInventory.push(slot);
+			// Add to target inventory (not equipment), with a fresh InstanceId
+			targetInventory.push({ ...slot, InstanceId: crypto.randomUUID() });
 
 			LogActions.create(
 				{
@@ -365,6 +372,7 @@ export const ItemActions = {
 		params: {
 			actorId: string;
 			itemId: string;
+			instanceId?: string;
 			targetActorId?: string;
 			targetPosition?: Position;
 			/**
@@ -397,11 +405,9 @@ export const ItemActions = {
 		}
 
 		// Find the item slot in inventory or equipment
-		let slot = actor.Inventory.find((s) => s.Id === params.itemId);
-
-		if (!slot) {
-			slot = actor.Equipment.find((s) => s.Id === params.itemId);
-		}
+		const slot =
+			actor.Inventory[ItemUtils.findSlotIndex(actor.Inventory, params.itemId, params.instanceId)] ??
+			actor.Equipment[ItemUtils.findSlotIndex(actor.Equipment, params.itemId, params.instanceId)];
 
 		if (!slot) {
 			console.warn(
@@ -514,7 +520,7 @@ export const ItemActions = {
 	 * Moves the item from Inventory to Equipment
 	 * Works with any actor (characters or entities, in any location)
 	 */
-	equip(params: { actorId: string; itemId: string }, context: Context): void {
+	equip(params: { actorId: string; itemId: string; instanceId?: string }, context: Context): void {
 		const campaign = CampaignUtils.getActiveCampaign(context);
 
 		// Find actor in all possible locations
@@ -542,8 +548,10 @@ export const ItemActions = {
 		}
 
 		// Find the item in inventory
-		const inventoryIndex = actor.Inventory.findIndex(
-			(s) => s.Id === params.itemId
+		const inventoryIndex = ItemUtils.findSlotIndex(
+			actor.Inventory,
+			params.itemId,
+			params.instanceId
 		);
 		if (inventoryIndex === -1) {
 			console.warn(`Item not found in actor's inventory: ${params.itemId}`);
@@ -572,7 +580,7 @@ export const ItemActions = {
 	 * Moves the item from Equipment to Inventory
 	 * Works with any actor (characters or entities, in any location)
 	 */
-	unequip(params: { actorId: string; itemId: string }, context: Context): void {
+	unequip(params: { actorId: string; itemId: string; instanceId?: string }, context: Context): void {
 		const campaign = CampaignUtils.getActiveCampaign(context);
 
 		// Find actor in all possible locations
@@ -594,8 +602,10 @@ export const ItemActions = {
 		}
 
 		// Find the item in equipment
-		const equipmentIndex = actor.Equipment.findIndex(
-			(s) => s.Id === params.itemId
+		const equipmentIndex = ItemUtils.findSlotIndex(
+			actor.Equipment,
+			params.itemId,
+			params.instanceId
 		);
 		if (equipmentIndex === -1) {
 			console.warn(`Item not found in actor's equipment: ${params.itemId}`);
@@ -624,7 +634,7 @@ export const ItemActions = {
 	 * Removes the item entirely (does not return it to templates)
 	 * Works with any actor (characters or entities, in any location)
 	 */
-	discard(params: { actorId: string; itemId: string }, context: Context): void {
+	discard(params: { actorId: string; itemId: string; instanceId?: string }, context: Context): void {
 		const campaign = CampaignUtils.getActiveCampaign(context);
 
 		// Find actor in all possible locations
@@ -643,8 +653,10 @@ export const ItemActions = {
 		const itemName = itemTemplate?.Name || "Unknown Item";
 
 		// Try to find and remove from inventory first
-		const inventoryIndex = actor.Inventory.findIndex(
-			(s) => s.Id === params.itemId
+		const inventoryIndex = ItemUtils.findSlotIndex(
+			actor.Inventory,
+			params.itemId,
+			params.instanceId
 		);
 		if (inventoryIndex !== -1) {
 			actor.Inventory.splice(inventoryIndex, 1);
@@ -664,8 +676,10 @@ export const ItemActions = {
 		}
 
 		// If not in inventory, try equipment
-		const equipmentIndex = actor.Equipment.findIndex(
-			(s) => s.Id === params.itemId
+		const equipmentIndex = ItemUtils.findSlotIndex(
+			actor.Equipment,
+			params.itemId,
+			params.instanceId
 		);
 		if (equipmentIndex !== -1) {
 			actor.Equipment.splice(equipmentIndex, 1);
@@ -699,7 +713,7 @@ export const ItemActions = {
 	 * serialized in a tag. Removes the item from the actor.
 	 */
 	drop(
-		params: { actorId: string; itemId: string },
+		params: { actorId: string; itemId: string; instanceId?: string },
 		context: Context
 	): void {
 		const campaign = CampaignUtils.getActiveCampaign(context);
@@ -714,10 +728,10 @@ export const ItemActions = {
 		}
 
 		// Find the slot — check inventory first, then equipment
-		let slotIndex = actor.Inventory.findIndex((s) => s.Id === params.itemId);
+		let slotIndex = ItemUtils.findSlotIndex(actor.Inventory, params.itemId, params.instanceId);
 		let slotSource: "inventory" | "equipment" = "inventory";
 		if (slotIndex === -1) {
-			slotIndex = actor.Equipment.findIndex((s) => s.Id === params.itemId);
+			slotIndex = ItemUtils.findSlotIndex(actor.Equipment, params.itemId, params.instanceId);
 			slotSource = "equipment";
 		}
 		if (slotIndex === -1) {
@@ -809,6 +823,7 @@ export const ItemActions = {
 		// Add item to receiver's inventory
 		receiver.Inventory.push({
 			Id: itemData.Id,
+			InstanceId: crypto.randomUUID(),
 			UsesLeft: itemData.UsesLeft,
 		});
 
@@ -883,7 +898,7 @@ export const ItemActions = {
 	},
 
 	adjustUses(
-		params: { actorId: string; itemId: string; usesLeft: number | undefined },
+		params: { actorId: string; itemId: string; instanceId?: string; usesLeft: number | undefined },
 		context: Context
 	): void {
 		const campaign = CampaignUtils.getActiveCampaign(context);
@@ -897,11 +912,10 @@ export const ItemActions = {
 			return;
 		}
 
-		// Find the item slot (first instance) - check inventory first, then equipment
-		let slot = actor.Inventory.find((s) => s.Id === params.itemId);
-		if (!slot) {
-			slot = actor.Equipment.find((s) => s.Id === params.itemId);
-		}
+		// Find the item slot - check inventory first, then equipment
+		const slot =
+			actor.Inventory[ItemUtils.findSlotIndex(actor.Inventory, params.itemId, params.instanceId)] ??
+			actor.Equipment[ItemUtils.findSlotIndex(actor.Equipment, params.itemId, params.instanceId)];
 
 		if (!slot) {
 			console.warn(

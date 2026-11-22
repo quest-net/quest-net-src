@@ -96,7 +96,8 @@ export const ACTION_DOCS: Record<string, ActionDoc> = {
 	// Item
 	"item:use": {
 		whenFires: "An actor uses an item (consumes a charge / triggers its effect).",
-		paramsNote: "params.actorId + params.itemId. A before-script may set params.diceFormula.",
+		paramsNote:
+			"params.actorId + params.itemId (+ params.instanceId, the exact copy, when used from the UI). A before-script may set params.diceFormula.",
 	},
 	"item:equip": { whenFires: "An actor equips an item from inventory." },
 	"item:unequip": { whenFires: "An actor unequips an item back to inventory." },
