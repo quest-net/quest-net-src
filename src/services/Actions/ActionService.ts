@@ -11,7 +11,7 @@ import { CampaignMutationRecorder } from "../CampaignMutationRecorder";
 import { ImageService } from "../ImageService";
 import { type Room, type ActionSend } from "../../domains/Room/Room";
 import type { UserState } from "trystero";
-import { bumpPresence, markCampaignUpdated } from "../../domains/Context/contextStore";
+import { bumpPresence, markCampaignUpdated, stateResyncStore } from "../../domains/Context/contextStore";
 import { snapshot } from "valtio";
 import { applyPatch, compare } from "fast-json-patch";
 import { RoomService } from "../../domains/Room/RoomService";
@@ -207,10 +207,10 @@ export class ActionService {
 			// `campaign` in place, so a later clone would pair newer state with
 			// this update's acks. The clone also keeps UI optimistic writes out of
 			// StateSync's baseline.
-			this.stateSync.onUpdate((campaign, acks) => {
+			this.stateSync.onUpdate((campaign, acks, isFull) => {
 				const isolatedCampaign = structuredClone(campaign);
 				this.playerApplyChain = this.playerApplyChain
-					.then(() => this.applyPlayerStateUpdate(isolatedCampaign, acks))
+					.then(() => this.applyPlayerStateUpdate(isolatedCampaign, acks, isFull))
 					.catch((error) => {
 						console.error("[ActionService] Error applying player state:", error);
 					});
@@ -221,7 +221,8 @@ export class ActionService {
 	/** `isolatedCampaign` is a private plain clone (see setupStateSync). */
 	private async applyPlayerStateUpdate(
 		isolatedCampaign: Campaign,
-		acks: Record<string, number> | undefined
+		acks: Record<string, number> | undefined,
+		isFull: boolean
 	): Promise<void> {
 		// Prepare the plain clone before it lands on the proxy so terrain
 		// hydration doesn't pay the proxy-tracking cost.
@@ -240,6 +241,7 @@ export class ActionService {
 		// is dropped after this, so nothing in the store aliases StateSync's
 		// baseline (which it patches in place, invisibly to Valtio).
 		const current = this.context.ActiveCampaign;
+		if (isFull) stateResyncStore.fullApplies++;
 		if (current?.Id === isolatedCampaign.Id) {
 			applyPatch(current, compare(current, isolatedCampaign), false, true);
 		} else {

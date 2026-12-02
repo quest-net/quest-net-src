@@ -58,6 +58,8 @@ import { ThreeDTerrainLinkLayer, type TerrainLinkInteractionFocus } from './Terr
 import { ACTOR_TOKEN_DESCRIPTOR_DEFAULTS } from './Actors3D/actorTokenConstants';
 import { useActiveStickers } from './hooks/useActiveStickers';
 import { useActivePings } from './hooks/useActivePings';
+import { useStatChangeFloaters } from './hooks/useStatChangeFloaters';
+import { ThreeDStatFloaterLayer } from './StatFloaters3D/ThreeDStatFloaterLayer';
 import { PING_DURATION_MS } from '../../domains/Ping/Ping';
 import { usePeerTracking } from '../../hooks/usePeerTracking';
 import { findControlledActor } from './ActorCamera/actor';
@@ -202,6 +204,7 @@ export default function MapScene({
 		[allActivePings, terrain]
 	);
 	const lastPingTimeRef = useRef(0);
+	const statFloaters = useStatChangeFloaters();
 	const performanceModeRef = useRef(AppSettingUtils.getPerformanceMode(context));
 	const performanceMode = performanceModeRef.current;
 	const [actorPointerLocked, setActorPointerLocked] = useState(false);
@@ -853,6 +856,7 @@ export default function MapScene({
 						onPingTile={handlePingTile}
 						interactionMode={interactionMode}
 					/>
+					<ThreeDStatFloaterLayer resources={sceneResources} floaters={statFloaters} />
 					<ThreeDTargetingLayer
 						resources={sceneResources}
 						terrainIndex={terrainIndex}

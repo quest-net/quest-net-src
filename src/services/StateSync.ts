@@ -26,7 +26,8 @@ export interface StateUpdate {
 
 export type StateUpdateCallback = (
 	campaign: Campaign,
-	acks: Record<string, number> | undefined
+	acks: Record<string, number> | undefined,
+	isFull: boolean
 ) => void;
 
 export class StateSync {
@@ -285,7 +286,7 @@ export class StateSync {
 		this.currentState = update.data;
 		this.version = update.version ?? 0;
 		if (this.onUpdateCallback) {
-			this.onUpdateCallback(update.data, update.acks);
+			this.onUpdateCallback(update.data, update.acks, true);
 		}
 	}
 
@@ -326,7 +327,7 @@ export class StateSync {
 			this.version = (update.baseVersion ?? 0) + 1;
 
 			if (this.onUpdateCallback) {
-				this.onUpdateCallback(result.newDocument, update.acks);
+				this.onUpdateCallback(result.newDocument, update.acks, false);
 			}
 		} else {
 			console.error("[StateSync] Failed to apply patches");
