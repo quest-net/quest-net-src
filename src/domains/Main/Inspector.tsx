@@ -129,20 +129,29 @@ function UnifiedInspector({
 	const [showObjectPicker, setShowObjectPicker] = useState(false);
 	const [showTerrainPicker, setShowTerrainPicker] = useState(false);
 
-	// Sync local state when actor changes
+	// Reset to info tab when actor changes
 	useEffect(() => {
-		setLocalName(actor.Name);
-		setLocalDescription(actor.Description || "");
-		setLocalMoveSpeed(actor.MoveSpeed);
-		setLocalColor(
-			actor.Color ??
-				(kind === "character"
-					? ACTOR_DEFAULT_COLORS.CHARACTER
-					: ACTOR_DEFAULT_COLORS.ENTITY)
-		);
-		setLocalAttributes(new Map(actor.Attributes.map((attr) => [attr.Id, attr.Value])));
-		setActiveTab("info"); // Reset to info tab when actor changes
+		setActiveTab("info");
 	}, [actor.Id]);
+
+	// Sync each local field when its synced value changes (actor switch or
+	// someone else's edit), one effect per field like StatBar, so a change to
+	// one field never resets another field mid-edit.
+	useEffect(() => setLocalName(actor.Name), [actor.Name]);
+	useEffect(() => setLocalDescription(actor.Description || ""), [actor.Description]);
+	useEffect(() => setLocalMoveSpeed(actor.MoveSpeed), [actor.MoveSpeed]);
+	useEffect(
+		() =>
+			setLocalColor(
+				actor.Color ??
+					(kind === "character" ? ACTOR_DEFAULT_COLORS.CHARACTER : ACTOR_DEFAULT_COLORS.ENTITY)
+			),
+		[actor.Color, kind]
+	);
+	useEffect(
+		() => setLocalAttributes(new Map(actor.Attributes.map((attr) => [attr.Id, attr.Value]))),
+		[actor.Attributes]
+	);
 
 	const handleFieldChange = (field: keyof Actor, value: any) => {
 		if (!actionService || !canManage) return;

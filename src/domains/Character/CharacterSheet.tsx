@@ -50,19 +50,28 @@ export function CharacterSheet() {
 	);
 	const [localMoveSpeed, setLocalMoveSpeed] = useState(0);
 
-	// Initialize local state when character loads
+	// Sync each local field when its synced value changes (character switch or
+	// someone else's edit, e.g. the DM), one effect per field like StatBar, so a
+	// change to one field never resets another field mid-edit.
 	useEffect(() => {
-		if (character) {
-			setLocalName(character.Name);
-			setLocalDescription(character.Description || "");
-			setLocalCritMessage(character.CritMessage || "");
-			setLocalColor(character.Color ?? ACTOR_DEFAULT_COLORS.CHARACTER);
-			setLocalMoveSpeed(character.MoveSpeed);
-			setLocalAttributes(
-				new Map(character.Attributes.map((attr) => [attr.Id, attr.Value]))
-			);
-		}
-	}, [character?.Id]);
+		if (character) setLocalName(character.Name);
+	}, [character?.Name]);
+	useEffect(() => {
+		if (character) setLocalDescription(character.Description || "");
+	}, [character?.Description]);
+	useEffect(() => {
+		if (character) setLocalCritMessage(character.CritMessage || "");
+	}, [character?.CritMessage]);
+	useEffect(() => {
+		if (character) setLocalColor(character.Color ?? ACTOR_DEFAULT_COLORS.CHARACTER);
+	}, [character?.Color]);
+	useEffect(() => {
+		if (character) setLocalMoveSpeed(character.MoveSpeed);
+	}, [character?.MoveSpeed]);
+	useEffect(() => {
+		if (character)
+			setLocalAttributes(new Map(character.Attributes.map((attr) => [attr.Id, attr.Value])));
+	}, [character?.Attributes]);
 
 	const handleFieldChange = (field: keyof Character, value: any) => {
 		if (!actionService || !character) return;

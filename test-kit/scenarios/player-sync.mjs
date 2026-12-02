@@ -15,6 +15,28 @@ export default async function playerSync(kit) {
 		status: c.StatusTemplates[0].Id,
 	}));
 
+	// --- DM edits a field the player's character sheet holds in local state -----
+	const moveSpeed = p1.page.locator('label:has-text("Move Speed") + input').first();
+	await p1.page.locator('[title="Aria\'s info"]').first().click();
+	const before = Number(await moveSpeed.inputValue());
+	await dm.act("actor:edit", { actorId: ids.aria, updates: { MoveSpeed: before + 3 } });
+	await p1.waitFor((c, v) => c.GameState.Characters.some((a) => a.MoveSpeed === v), { arg: before + 3, message: "P1 state got MoveSpeed" });
+	await p1.page.waitForFunction(
+		([sel, v]) => [...document.querySelectorAll(sel)].some((el) => Number(el.value) === v),
+		['label + input[type="number"]', before + 3],
+		{ timeout: 5000 }
+	).catch(async () => assert.fail(`P1's sheet still shows Move Speed ${await moveSpeed.inputValue()}, state has ${before + 3}`));
+
+	// Same in the DM's Inspector when the player edits it.
+	await dm.page.locator('button.btn-square[title="Overview"]').click();
+	await dm.page.getByRole("heading", { name: "Aria", exact: true }).first().dblclick();
+	await p1.act("actor:edit", { actorId: ids.aria, updates: { MoveSpeed: before + 5 } });
+	await dm.page.waitForFunction(
+		(v) => [...document.querySelectorAll('input[type="number"]')].some((el) => Number(el.value) === v),
+		before + 5,
+		{ timeout: 5000 }
+	).catch(() => assert.fail(`DM's Inspector never showed Move Speed ${before + 5}`));
+
 	// --- The UI case: DM gives an item, the open Inventory panel shows it -------
 	await p1.page.locator('[title="Inventory"]').first().click();
 	await dm.act("item:create", { item: { Id: "sync-lantern", Name: "Sync Lantern", IsEquippable: false } });
