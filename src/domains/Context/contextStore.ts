@@ -164,6 +164,16 @@ export function bumpPresence(): void {
 }
 
 // ---------------------------------------------------------------------------
+// Full-state resync counter
+//
+// Bumped as a player applies a full-state update (join, desync recovery,
+// periodic fallback). Stat-change floaters watch it to treat whatever that
+// update changed as a resync rather than something that just happened.
+// ---------------------------------------------------------------------------
+
+export const stateResyncStore = proxy<{ fullApplies: number }>({ fullApplies: 0 });
+
+// ---------------------------------------------------------------------------
 // Side-channel render signal
 //
 // Some state the UI renders does NOT live in the context proxy and therefore

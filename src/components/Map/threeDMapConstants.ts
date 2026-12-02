@@ -263,6 +263,21 @@ export const THREE_D_STICKER_PLACEMENT = {
 	POP_START_SCALE: 0.72,
 } as const;
 
+/** "-28 Health" numbers that float above a token when its stats change (screen px). */
+export const THREE_D_STAT_FLOATER = {
+	DURATION_MS: 1700,
+	RISE_PX: 20,
+	/** Fraction of the lifetime held at full opacity before fading out. */
+	FADE_HOLD_PROGRESS: 0.55,
+	/** Gap between the top of the token and the newest floater. */
+	BASE_GAP_PX: 6,
+	/** Row height when several floaters stack on one token. */
+	LINE_HEIGHT_PX: 17,
+	TEXT_SHADOW: "0 0 2px rgb(0 0 0 / 0.95), 0 1px 3px rgb(0 0 0 / 0.8)",
+	GAIN_COLOR: "#bbf7d0",
+	LOSS_COLOR: "#fecaca",
+} as const;
+
 export const THREE_D_PING_MARKER = {
 	COLOR: 0x22d3ee,
 	ARROW_FILL: "#67e8f9",

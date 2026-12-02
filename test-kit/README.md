@@ -53,6 +53,10 @@ stands the actor in a lab of walls, roofs, a pit and an upper floor and sweeps
 resolution (512 / 1024 / 2048) with 35 tokens and 2048px portraits:
 load blocking, frame times and texture memory (report in
 `test-kit/out/token-res-bench.json`).
+`stat-floaters.mjs` (`--players 1`) checks the floating "-7 Health" numbers
+over a token on the DM's and a player's map for a DM edit, combined and
+stacked changes, a status script and a long rest, and none for a hidden actor
+or a full-state resync (screenshots in `test-kit/out/stat-floaters-*.png`).
 `player-sync.mjs` guards players patching state into their existing campaign
 (an item the DM gives appears in the open Inventory panel; after a burst of
 mixed actions each player's campaign equals the DM's sanitized one).
