@@ -38,6 +38,8 @@ in front of and behind the flames (look check only, no asserts).
 `celestial-disc.mjs` (`--players 0`) screenshots the sky disc (drawn from the
 terrain light) at sunset, midday, night and full intensity, asserting it is
 brighter than the sky at the light's bearing, plus one isometric shot (no disc).
+`ambient-light.mjs` (`--players 1`) checks the DM and player see sky tint and
+fill brightness change with terrain edits, including black and transparent skies.
 `see-through.mjs` (`--players 0`, ~2 min) guards the see-through cutout
 switching off when the DM views a terrain the selected actor isn't on, then
 stands the actor in a lab of walls, roofs, a pit and an upper floor and sweeps

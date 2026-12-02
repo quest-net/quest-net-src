@@ -23,7 +23,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSnapshot } from 'valtio';
-import * as THREE from 'three';
 import type { CameraRigConfig } from '../../utils/camera/CameraRig';
 import {
 	isActorCameraMode,
@@ -178,7 +177,6 @@ export default function MapScene({
 }: MapSceneProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const controllerRef = useRef<MapModeController | null>(null);
-	const directionalLightRef = useRef<THREE.DirectionalLight | null>(null);
 	const hasFramedTerrainRef = useRef(false);
 	const cameraModeInitializedRef = useRef(false);
 	// Keep a stable ref to onReady so the terrain/scene effects don't need it as a dep.
@@ -255,7 +253,6 @@ export default function MapScene({
 
 	const { sceneResources, requestResize } = useMapSceneCore(containerRef, {
 		performanceMode,
-		directionalLightRef,
 		createController,
 		paused,
 	});
@@ -731,7 +728,7 @@ export default function MapScene({
 	});
 
 	// Background + directional-light/shadow-bounds.
-	useTerrainEnvironment(sceneResources, terrain, terrainSignature, directionalLightRef);
+	useTerrainEnvironment(sceneResources, terrain, terrainSignature);
 
 	// Decorative surroundings plane (no-op unless configured on the terrain).
 	// The occupancy snapshot drives the interior fill over open voxel columns;

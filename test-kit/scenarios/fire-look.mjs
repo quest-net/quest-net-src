@@ -134,12 +134,6 @@ export default async function fireLook(kit) {
 	await ortho();
 
 	await setLighting({ Intensity: 0.18, Color: "#7f95ff" }, { Color: "#05070f" });
-	// Terrain lighting only drives the sun; the hemisphere fill is a constant.
-	// Dim it directly so the fire lights can be judged at night.
-	await dm.eval(() => {
-		const scene = window.__qnFireLayer?.parent;
-		scene?.traverse((o) => { if (o.isHemisphereLight) o.intensity = 0.25; });
-	});
 	await frame(1, [0, 0, 0]);
 	await settle();
 	shots.push(await mapShot("fire-night"));
@@ -192,10 +186,6 @@ export default async function fireLook(kit) {
 			terrainId: terrain.Id,
 			updates: { Surroundings: { Height: 2, ColorIndex: 253 } },
 		});
-	});
-	await dm.eval(() => {
-		const scene = window.__qnFireLayer?.parent;
-		scene?.traverse((o) => { if (o.isHemisphereLight) o.intensity = 0.25; });
 	});
 	await frame(0.55, [0, 0, 0]);
 	await settle();

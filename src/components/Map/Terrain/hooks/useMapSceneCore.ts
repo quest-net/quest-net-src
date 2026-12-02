@@ -75,8 +75,6 @@ export interface MapSceneController {
 
 export interface MapSceneCoreOptions {
 	performanceMode: boolean;
-	/** The core sets this to the scene's directional light on mount, null on unmount. */
-	directionalLightRef: RefObject<THREE.DirectionalLight | null>;
 	createController: (ctx: MapSceneControllerContext) => MapSceneController;
 	/**
 	 * When true the RAF loop keeps scheduling but skips per-frame work + render.
@@ -117,7 +115,7 @@ export function useMapSceneCore(
 		const container = containerRef.current;
 		if (!container) return;
 
-		const { performanceMode, directionalLightRef, createController } =
+		const { performanceMode, createController } =
 			optionsRef.current;
 
 		const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -190,7 +188,6 @@ export function useMapSceneCore(
 		dirLight.shadow.normalBias = THREE_D_MAP_SHADOW.NORMAL_BIAS;
 		scene.add(dirLight);
 		scene.add(dirLight.target);
-		directionalLightRef.current = dirLight;
 
 		// Pushes a camera swap through to the shared resources + post pass. Safe
 		// before either exists (the refs are still null during controller setup).
@@ -219,6 +216,8 @@ export function useMapSceneCore(
 		const movementHighlight = createMovementHighlightTexture(1, 1, 1);
 		const resources: ThreeDSceneResources = {
 			scene,
+			hemisphereLight: hemi,
+			directionalLight: dirLight,
 			camera,
 			domElement: renderer.domElement,
 			occlusionTargets: [],
@@ -335,7 +334,6 @@ export function useMapSceneCore(
 			postProcessing.dispose();
 			postProcessingRef.current = null;
 			renderer.dispose();
-			directionalLightRef.current = null;
 			if (renderer.domElement.parentElement === container) {
 				container.removeChild(renderer.domElement);
 			}

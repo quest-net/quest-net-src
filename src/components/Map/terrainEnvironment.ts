@@ -1,15 +1,35 @@
 import * as THREE from "three";
-import type { VoxelTerrain } from "../../domains/VoxelTerrain/VoxelTerrain";
+import { DEFAULT_VOXEL_TERRAIN_LIGHTING, type VoxelTerrain } from "../../domains/VoxelTerrain/VoxelTerrain";
+import { THREE_D_MAP_LIGHTING } from "./threeDMapConstants";
 
 const LIGHT_DISTANCE_SCALE = 1.65;
+const NEUTRAL_SKY_LIGHT = new THREE.Color(THREE_D_MAP_LIGHTING.HEMISPHERE_SKY_COLOR);
 
-export function applyVoxelTerrainBackground(
+export function applyVoxelTerrainSky(
 	scene: THREE.Scene,
-	terrain: VoxelTerrain | null | undefined
+	fill: THREE.HemisphereLight,
+	backgroundColor: string | undefined,
+	intensity = DEFAULT_VOXEL_TERRAIN_LIGHTING.Intensity
 ): void {
-	scene.background = terrain?.Background.Color
-		? new THREE.Color(terrain.Background.Color)
-		: null;
+	const sky = backgroundColor ? new THREE.Color(backgroundColor) : null;
+	scene.background = sky;
+
+	const daylight = THREE.MathUtils.clamp(intensity / DEFAULT_VOXEL_TERRAIN_LIGHTING.Intensity, 0, 1);
+	fill.intensity = Math.PI * THREE.MathUtils.lerp(
+		THREE_D_MAP_LIGHTING.HEMISPHERE_MIN_INTENSITY_MULTIPLIER,
+		THREE_D_MAP_LIGHTING.HEMISPHERE_INTENSITY_MULTIPLIER,
+		daylight
+	);
+	if (sky) {
+		// Normalize the sky hue in linear RGB. A small white offset keeps almost-black
+		// skies neutral and avoids amplifying tiny channel differences at black.
+		fill.color.copy(sky).addScalar(0.004);
+		fill.color.multiplyScalar(1 / Math.max(fill.color.r, fill.color.g, fill.color.b));
+		// Keep more of the sky's color in dim light. In daylight a gentle cast is enough.
+		fill.color.lerp(NEUTRAL_SKY_LIGHT, THREE.MathUtils.lerp(0.2, 0.8, daylight));
+	} else {
+		fill.color.copy(NEUTRAL_SKY_LIGHT);
+	}
 }
 
 export function applyVoxelTerrainDirectionalLight(

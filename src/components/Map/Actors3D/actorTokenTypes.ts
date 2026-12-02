@@ -37,6 +37,8 @@ export interface TrackedActorVisual {
 
 export interface ThreeDSceneResources {
 	scene: THREE.Scene;
+	hemisphereLight: THREE.HemisphereLight;
+	directionalLight: THREE.DirectionalLight;
 	camera: THREE.Camera;
 	domElement: HTMLCanvasElement;
 	occlusionTargets: THREE.Object3D[];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { VoxelTerrain } from "../../../../domains/VoxelTerrain/VoxelTerrain";
 import { getVoxelCount } from "../../../../utils/terrain/data/VoxelDataUtils";
@@ -9,7 +9,7 @@ import { CelestialDisc } from "../../CelestialDisc";
 import { getShadowCameraBounds } from "../../shadowCameraBounds";
 import { THREE_D_MAP_DOF } from "../../threeDMapConstants";
 import {
-	applyVoxelTerrainBackground,
+	applyVoxelTerrainSky,
 	applyVoxelTerrainDirectionalLight,
 } from "../../terrainEnvironment";
 
@@ -23,10 +23,10 @@ import {
 export function useTerrainEnvironment(
 	resources: ThreeDSceneResources | null,
 	terrain: VoxelTerrain | null | undefined,
-	terrainSignature: string,
-	directionalLightRef: RefObject<THREE.DirectionalLight | null>
+	terrainSignature: string
 ): void {
 	const terrainLighting = terrain?.Lighting;
+	const intensity = terrainLighting?.Intensity;
 	const terrainBackgroundColor = terrain?.Background.Color;
 	const discRef = useRef<CelestialDisc | null>(null);
 
@@ -41,16 +41,15 @@ export function useTerrainEnvironment(
 		};
 	}, [resources]);
 
-	// background
 	useEffect(() => {
 		if (!resources) return;
-		applyVoxelTerrainBackground(resources.scene, terrain);
-	}, [resources, terrain, terrainBackgroundColor]);
+		applyVoxelTerrainSky(resources.scene, resources.hemisphereLight, terrainBackgroundColor, intensity);
+	}, [resources, terrainBackgroundColor, intensity]);
 
 	// directional light + shadow camera bounds
 	useEffect(() => {
-		const dirLight = directionalLightRef.current;
-		if (!resources || !dirLight) return;
+		if (!resources) return;
+		const dirLight = resources.directionalLight;
 		if (!terrain || getVoxelCount(resolveTerrainVoxels(terrain)) === 0) {
 			if (discRef.current) discRef.current.visible = false;
 			return;
@@ -94,9 +93,8 @@ export function useTerrainEnvironment(
 		resources,
 		terrain,
 		terrainSignature,
-		directionalLightRef,
 		terrainLighting?.Color,
-		terrainLighting?.Intensity,
+		intensity,
 		terrainLighting?.Rotation,
 		terrainLighting?.Elevation,
 	]);
