@@ -5,6 +5,7 @@ import { CampaignUtils } from "../Campaign/CampaignUtils";
 import { LogActions } from "../Log/LogActions";
 import { Skill } from "./Skill";
 import { Actor, Position } from "../Actor/Actor";
+import type { UseDetails } from "../Log/Log";
 import { rollDiceFormula, getRollOutcome } from "../../utils/DiceUtils";
 import { syncSkillSlotsAfterEdit } from "./SkillUtils";
 import { getAllActors, applyActionCost, applyStatCost, describeUseTarget } from "../Actor/ActorUtils";
@@ -306,6 +307,7 @@ export const SkillActions = {
 		// Append the chosen target (actor or position) to the log line. No
 		// mechanical effect yet -- the params are carried for the scripting system.
 		const targetText = describeUseTarget(campaign, params);
+		const use: UseDetails = { kind: "skill", templateId: skillTemplate.Id, targetPosition: params.targetPosition };
 
 		// Determine visibility based on the ACTOR TYPE
 		const visibilitySettings = campaign.Settings.VisibilitySettings;
@@ -344,6 +346,7 @@ export const SkillActions = {
 						// Lets the log redact the target's name for players who can't see it.
 						targetId: params.targetActorId,
 						rollOutcome: getRollOutcome(rollResult),
+						use: { ...use, total: rollResult.total },
 					},
 					context
 				);
@@ -359,6 +362,8 @@ export const SkillActions = {
 						level: "info",
 						visibility,
 						actorId: params.actorId,
+						targetId: params.targetActorId,
+						use,
 					},
 					context
 				);
@@ -373,6 +378,8 @@ export const SkillActions = {
 					level: "info",
 					visibility,
 					actorId: params.actorId,
+					targetId: params.targetActorId,
+					use,
 				},
 				context
 			);

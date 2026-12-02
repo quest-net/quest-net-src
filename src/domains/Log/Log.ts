@@ -1,4 +1,6 @@
 // domains/Log/Log.ts
+import type { Position } from "../Actor/Actor";
+
 export interface LogEntry {
 	Id: string;
 	Timestamp: number;
@@ -13,6 +15,15 @@ export interface LogEntry {
 	TargetId?: string; // Who/what was affected (e.g. the actor a DM spawned, created or removed)
 	MentionedActorIds?: string[]; // Character IDs @mentioned in a chat message; "DM" sentinel for the DM
 	RollOutcome?: RollOutcome; // Structured crit/fumble facts, computed once at roll time (see DiceUtils.getRollOutcome). Absent on legacy entries, which therefore never read as crits.
+	Use?: UseDetails; // Set on item/skill use entries; drives the map use effect (UseFx3D). Absent on legacy entries.
+}
+
+/** Structured facts of an item/skill use (the target actor is the entry's TargetId). */
+export interface UseDetails {
+	kind: "item" | "skill";
+	templateId: string;
+	total?: number; // the roll total, when the use rolled dice
+	targetPosition?: Position; // a tile target
 }
 
 /**

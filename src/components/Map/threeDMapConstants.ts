@@ -307,6 +307,53 @@ export const THREE_D_PING_INPUT = {
 	CLICK_DRAG_THRESHOLD_PX: 5,
 } as const;
 
+// Item/skill use effect (UseFx3D/ThreeDUseFxLayer.tsx), driven by use log entries.
+// Times are ms from when this peer first sees the entry; sizes are in tiles.
+export const THREE_D_USE_FX = {
+	/** Entries older than this (by their DM timestamp) never play, e.g. on join. */
+	FRESH_WINDOW_MS: 4000,
+	/** Whole effect lifetime; must cover the latest-ending part below. */
+	DURATION_MS: 2000,
+	TILE_Y_OFFSET: 0.02,
+	RENDER_ORDER: 172,
+	// Ring at the user (and the pale ring at the target).
+	RING_MS: 900,
+	RING_START_RADIUS: 0.25,
+	RING_END_RADIUS: 0.75,
+	RING_WIDTH: 0.06,
+	RING_OPACITY: 0.8,
+	TARGET_RING_OPACITY: 0.55,
+	/** How far the target ring's colour is lerped towards white. */
+	TARGET_RING_PALE: 0.55,
+	// Dotted arc from user to target.
+	ARC_MS: 1100,
+	ARC_OPACITY: 0.55,
+	ARC_SEGMENTS: 32,
+	ARC_START_Y: 0.5,
+	ARC_END_Y: 0.5,
+	ARC_APEX_BASE: 0.6,
+	ARC_APEX_PER_TILE: 0.18,
+	ARC_DASH_SIZE: 0.08,
+	ARC_GAP_SIZE: 0.1,
+	TRAVEL_MS: 450,
+	DOT_RADIUS: 0.06,
+	// Flash on the target when the dot lands.
+	FLASH_MS: 280,
+	FLASH_RADIUS: 0.45,
+	FLASH_OPACITY: 0.45,
+	// Roll total rising above the user (self use) or the target.
+	NUMBER_MS: 1300,
+	NUMBER_BASE_Y: 1.35,
+	NUMBER_RISE: 0.45,
+	NUMBER_WORLD_HEIGHT: 0.36,
+	NUMBER_TEXTURE_HEIGHT: 96,
+	NUMBER_FONT: "800 64px Inter, system-ui, sans-serif",
+	NUMBER_FILL: "#ffffff",
+	NUMBER_STROKE: "#111827",
+	NUMBER_LINE_WIDTH: 10,
+	NUMBER_FADE_HOLD_PROGRESS: 0.55,
+} as const;
+
 // Fire layer (Fire3D/ThreeDFireLayer.tsx). Sizes are in voxels unless noted.
 export const THREE_D_FIRE = {
 	/** Flame width as a multiple of the voxel edge (overlap hides gaps). */

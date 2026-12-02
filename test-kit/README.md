@@ -57,6 +57,10 @@ load blocking, frame times and texture memory (report in
 over a token on the DM's and a player's map for a DM edit, combined and
 stacked changes, a status script and a long rest, and none for a hidden actor
 or a full-state resync (screenshots in `test-kit/out/stat-floaters-*.png`).
+`use-fx.mjs` has a player drink a potion and cast Fireball on a goblin, on a
+tile and on a hidden goblin, and checks the DM and both players draw the
+item/skill use map effect (no arc or number toward a target a player can't see),
+with mid-flight and after-impact screenshots.
 `player-sync.mjs` guards players patching state into their existing campaign
 (an item the DM gives appears in the open Inventory panel; after a burst of
 mixed actions each player's campaign equals the DM's sanitized one).

@@ -5,6 +5,7 @@ import {
 	LogLevel,
 	LogVisibility,
 	RollOutcome,
+	UseDetails,
 } from "../Log/Log";
 import { CampaignUtils } from "../Campaign/CampaignUtils";
 import { MAX_LOG_SIZE } from "./LogUtils";
@@ -25,6 +26,7 @@ export const LogActions = {
 			targetId?: string;
 			mentionedActorIds?: string[];
 			rollOutcome?: RollOutcome;
+			use?: UseDetails;
 		},
 		context: Context
 	): void {
@@ -47,6 +49,7 @@ export const LogActions = {
 					? params.mentionedActorIds
 					: undefined,
 			RollOutcome: params.rollOutcome,
+			Use: params.use,
 		};
 
 		// Initialize LogHead if missing (migration safety)

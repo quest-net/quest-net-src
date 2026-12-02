@@ -51,6 +51,7 @@ import { ThreeDActorLayer } from './Actors3D/ThreeDActorLayer';
 import { ThreeDMovementLayer } from './Movement3D/ThreeDMovementLayer';
 import { ThreeDStickerLayer } from './Stickers3D/ThreeDStickerLayer';
 import { ThreeDPingLayer } from './Pings3D/ThreeDPingLayer';
+import { ThreeDUseFxLayer } from './UseFx3D/ThreeDUseFxLayer';
 import { ThreeDFireLayer } from './Fire3D/ThreeDFireLayer';
 import { ThreeDTargetingLayer } from './Targeting/ThreeDTargetingLayer';
 import { cancelTargeting, targetingStore } from './Targeting/targetingStore';
@@ -60,6 +61,7 @@ import { useActiveStickers } from './hooks/useActiveStickers';
 import { useActivePings } from './hooks/useActivePings';
 import { useStatChangeFloaters } from './hooks/useStatChangeFloaters';
 import { ThreeDStatFloaterLayer } from './StatFloaters3D/ThreeDStatFloaterLayer';
+import { useActiveUseEffects } from './hooks/useActiveUseEffects';
 import { PING_DURATION_MS } from '../../domains/Ping/Ping';
 import { usePeerTracking } from '../../hooks/usePeerTracking';
 import { findControlledActor } from './ActorCamera/actor';
@@ -205,6 +207,7 @@ export default function MapScene({
 	);
 	const lastPingTimeRef = useRef(0);
 	const statFloaters = useStatChangeFloaters();
+	const activeUseEffects = useActiveUseEffects();
 	const performanceModeRef = useRef(AppSettingUtils.getPerformanceMode(context));
 	const performanceMode = performanceModeRef.current;
 	const [actorPointerLocked, setActorPointerLocked] = useState(false);
@@ -857,6 +860,15 @@ export default function MapScene({
 						interactionMode={interactionMode}
 					/>
 					<ThreeDStatFloaterLayer resources={sceneResources} floaters={statFloaters} />
+					{/* Gets the unfiltered (but sight-filtered by Main) actor lists so a
+					    first-person user's own uses still anchor on them. */}
+					<ThreeDUseFxLayer
+						resources={sceneResources}
+						terrain={terrain}
+						characters={characters}
+						entities={entities}
+						effects={activeUseEffects}
+					/>
 					<ThreeDTargetingLayer
 						resources={sceneResources}
 						terrainIndex={terrainIndex}
