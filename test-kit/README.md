@@ -35,6 +35,9 @@ walker whose poses stall mid-walk holding on other screens instead of sliding
 back. `fire-look.mjs` (`--players 0`) paints fire into Forest Clearing and
 screenshots it by day and night, close up and from low cameras, with tokens
 in front of and behind the flames (look check only, no asserts).
+`celestial-disc.mjs` (`--players 0`) screenshots the sky disc (drawn from the
+terrain light) at sunset, midday, night and full intensity, asserting it is
+brighter than the sky at the light's bearing, plus one isometric shot (no disc).
 `see-through.mjs` (`--players 0`, ~2 min) guards the see-through cutout
 switching off when the DM views a terrain the selected actor isn't on, then
 stands the actor in a lab of walls, roofs, a pit and an upper floor and sweeps

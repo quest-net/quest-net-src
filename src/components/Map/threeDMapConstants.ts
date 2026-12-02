@@ -307,3 +307,18 @@ export const THREE_D_FIRE = {
 	 */
 	RENDER_ORDER: 105,
 } as const;
+
+// Sky disc (CelestialDisc.ts), drawn where the terrain light comes from.
+// "Strength" is the terrain Lighting.Intensity.
+export const THREE_D_SKY_DISC = {
+	/** Disc radius in degrees: BASE + PER_SQRT_STRENGTH * sqrt(strength), capped at MAX. */
+	RADIUS_BASE_DEG: 2,
+	RADIUS_PER_SQRT_STRENGTH_DEG: 6,
+	RADIUS_MAX_DEG: 25,
+	/** Halo opacity per unit of strength, at the disc edge. */
+	HALO_OPACITY: 0.22,
+	/** Brightness floor added to strength, so a dim light still shows a visible disc. */
+	BRIGHTNESS_FLOOR: 0.45,
+	/** Extra brightness at the disc centre over its rim. */
+	LIMB_BRIGHTENING: 0.55,
+} as const;

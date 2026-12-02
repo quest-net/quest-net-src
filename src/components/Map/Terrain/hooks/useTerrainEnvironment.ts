@@ -1,10 +1,11 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import type { VoxelTerrain } from "../../../../domains/VoxelTerrain/VoxelTerrain";
 import { getVoxelCount } from "../../../../utils/terrain/data/VoxelDataUtils";
 import { resolveTerrainVoxels } from "../../../../utils/terrain/data/terrainPayloadStore";
 import { getMaxVoxelSurfaceHeight } from "../../../../domains/VoxelTerrain/VoxelTerrainQueries";
 import type { ThreeDSceneResources } from "../../Actors3D/actorTokenTypes";
+import { CelestialDisc } from "../../CelestialDisc";
 import { getShadowCameraBounds } from "../../shadowCameraBounds";
 import { THREE_D_MAP_DOF } from "../../threeDMapConstants";
 import {
@@ -15,14 +16,8 @@ import {
 // ---------------------------------------------------------------------------
 // Terrain-environment hook for the map scene (MapScene's shared terrain).
 //
-// Runs two effects:
-//   - background: applies the terrain's background color/skybox to the scene.
-//   - directional light + shadow camera bounds: sizes the sun light and its
-//     shadow frustum to the terrain extents.
-//
-// Camera framing lives in MapScene; only the light/shadow/background work lives
-// here. Both effects are null-guarded so an as-yet unbuilt scene
-// (resources === null) is a no-op.
+// Owns the sky disc and applies the terrain's background, light and shadow bounds.
+// Camera framing lives in MapScene.
 // ---------------------------------------------------------------------------
 
 export function useTerrainEnvironment(
@@ -33,6 +28,18 @@ export function useTerrainEnvironment(
 ): void {
 	const terrainLighting = terrain?.Lighting;
 	const terrainBackgroundColor = terrain?.Background.Color;
+	const discRef = useRef<CelestialDisc | null>(null);
+
+	useEffect(() => {
+		if (!resources) return;
+		const disc = new CelestialDisc();
+		resources.scene.add(disc);
+		discRef.current = disc;
+		return () => {
+			disc.dispose();
+			discRef.current = null;
+		};
+	}, [resources]);
 
 	// background
 	useEffect(() => {
@@ -44,7 +51,10 @@ export function useTerrainEnvironment(
 	useEffect(() => {
 		const dirLight = directionalLightRef.current;
 		if (!resources || !dirLight) return;
-		if (!terrain || getVoxelCount(resolveTerrainVoxels(terrain)) === 0) return;
+		if (!terrain || getVoxelCount(resolveTerrainVoxels(terrain)) === 0) {
+			if (discRef.current) discRef.current.visible = false;
+			return;
+		}
 
 		const maxSurfaceHeight = getMaxVoxelSurfaceHeight(terrain);
 		const terrainCenterY = (maxSurfaceHeight - 1) / 2;
@@ -54,6 +64,7 @@ export function useTerrainEnvironment(
 			maxSurfaceHeight,
 			terrainCenterY
 		);
+		discRef.current?.setLight(dirLight);
 		const shadowCamera = getShadowCameraBounds(
 			terrain.Width,
 			terrain.Length,
