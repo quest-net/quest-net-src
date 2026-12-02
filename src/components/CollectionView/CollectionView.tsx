@@ -387,8 +387,12 @@ function CollectionCard({ item, compact }: CollectionCardProps) {
 
 			<div className={compact ? "px-4 pt-2 pb-4" : "px-4 py-1"}>
 				<h3
-					className="font-bold text-base text-center truncate"
-					title={compact ? item.description || item.label : item.label}
+					className={
+						compact
+							? "font-bold text-base text-center truncate"
+							: "card-title text-center justify-center text-base"
+					}
+					title={compact ? item.description || item.label : undefined}
 				>
 					{item.label}
 				</h3>
