@@ -37,6 +37,22 @@ export default async function playerSync(kit) {
 		{ timeout: 5000 }
 	).catch(() => assert.fail(`DM's Inspector never showed Move Speed ${before + 5}`));
 
+	// A name typed in the Inspector, then a switch to another actor inside the
+	// debounce, must land on the actor it was typed for.
+	await dm.page.getByPlaceholder("Actor name").fill("Aria Typed");
+	await dm.eval((qn) => {
+		const borin = qn.campaign.GameState.Characters.find((a) => a.Name === "Borin");
+		window.__qnActorLayer.select({ kind: "character", id: borin.Id });
+	});
+	await dm.page.waitForFunction(() => document.querySelector('input[placeholder="Actor name"]')?.value === "Borin", null, { timeout: 400 })
+		.catch(() => assert.fail("the Inspector didn't switch to Borin inside the debounce"));
+	await dm.waitFor((c) => c.GameState.Characters.some((a) => a.Name === "Aria Typed"), { message: "Aria got the typed name" });
+	assert.ok(
+		await dm.state((c) => c.GameState.Characters.some((a) => a.Name === "Borin")),
+		"Borin kept his name"
+	);
+	await dm.act("actor:edit", { actorId: ids.aria, updates: { Name: "Aria" } });
+
 	// --- The UI case: DM gives an item, the open Inventory panel shows it -------
 	await p1.page.locator('[title="Inventory"]').first().click();
 	await dm.act("item:create", { item: { Id: "sync-lantern", Name: "Sync Lantern", IsEquippable: false } });

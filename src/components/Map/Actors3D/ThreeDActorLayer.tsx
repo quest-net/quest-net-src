@@ -1015,6 +1015,8 @@ export function ThreeDActorLayer({
 			groups: actorGroupsRef.current,
 			liveTargets: livePoseTargetsRef.current,
 			animations: moveAnimationsRef.current,
+			// What a token click calls, for scenarios whose map is covered.
+			select: (actor: SelectedActor) => onActorSelectRef.current(actor),
 		};
 	}
 

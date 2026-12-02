@@ -706,7 +706,7 @@ export function Main({ active = true }: { active?: boolean } = {}) {
 
 						{/* Bottom 80%: Bottom Tab Content */}
 						<div className={`flex-1 overflow-auto p-4 bg-base-100 ${topTabsCollapsed ? "" : "border-t-2"}`}>
-							{activeBottomTab === "character" && <CharacterSheet />}
+							{activeBottomTab === "character" && <CharacterSheet key={selectedCharacterId} />}
 							{activeBottomTab === "equipment" && selectedCharacter && (
 								<ItemCollection actor={selectedCharacter} mode="equipment" />
 							)}

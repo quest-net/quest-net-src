@@ -58,7 +58,10 @@ export function Inspector() {
 	}
 
 	return (
+		// Keyed so switching actors remounts: a debounced edit still pending then
+		// flushes to the actor it was typed for, and tabs/local fields start fresh.
 		<UnifiedInspector
+			key={actor.Id}
 			actor={actor}
 			kind={selectedActor.kind}
 			isDM={isDM}
@@ -128,11 +131,6 @@ function UnifiedInspector({
 	// Object picker state
 	const [showObjectPicker, setShowObjectPicker] = useState(false);
 	const [showTerrainPicker, setShowTerrainPicker] = useState(false);
-
-	// Reset to info tab when actor changes
-	useEffect(() => {
-		setActiveTab("info");
-	}, [actor.Id]);
 
 	// Sync each local field when its synced value changes (actor switch or
 	// someone else's edit), one effect per field like StatBar, so a change to
