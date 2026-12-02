@@ -40,6 +40,8 @@ terrain light) at sunset, midday, night and full intensity, asserting it is
 brighter than the sky at the light's bearing, plus one isometric shot (no disc).
 `ambient-light.mjs` (`--players 1`) checks the DM and player see sky tint and
 fill brightness change with terrain edits, including black and transparent skies.
+`token-light.mjs` (`--players 0`) samples a token's artwork before and after
+placing a fire beside it, orbiting the camera, and moving the token out of range.
 `see-through.mjs` (`--players 0`, ~2 min) guards the see-through cutout
 switching off when the DM views a terrain the selected actor isn't on, then
 stands the actor in a lab of walls, roofs, a pit and an upper floor and sweeps

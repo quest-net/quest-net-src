@@ -19,6 +19,7 @@ import {
 	TERRAIN_MATERIAL_REGISTRY,
 } from "../materials";
 import { createHeroOcclusionUniforms } from "../shaders/heroOcclusionShader";
+import { EMPTY_VOXEL_LIGHT } from "../shaders/voxelLightSampling";
 
 // ---------------------------------------------------------------------------
 // Shared scene bootstrap for the map.
@@ -218,6 +219,10 @@ export function useMapSceneCore(
 			scene,
 			hemisphereLight: hemi,
 			directionalLight: dirLight,
+			tokenLighting: {
+				voxelLightVolumes: { value: EMPTY_VOXEL_LIGHT },
+				tokenSkyLight: { value: new THREE.Color(0xffffff) },
+			},
 			camera,
 			domElement: renderer.domElement,
 			occlusionTargets: [],

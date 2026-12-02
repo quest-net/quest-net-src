@@ -53,6 +53,7 @@ import {
 } from "../Movement3D/movement3DHelpers";
 import { disposeObject3D, setRaycasterFromPointer } from "../mapSceneUtils";
 import { targetingStore } from "../Targeting/targetingStore";
+import { VOXEL_LIGHT_SAMPLING } from "../Terrain/shaders/voxelLightSampling";
 
 // Live-pose tokens chase their latest target with exponential smoothing in the
 // rAF tick instead of restarting a fixed-duration ease per packet. The pose
@@ -537,6 +538,27 @@ function createStandeeMesh(
 		side: THREE.DoubleSide,
 	});
 	attachFogDepthOverride(material);
+	if (texture.userData.hasActorArtwork) {
+		const patchDepth = material.onBeforeCompile;
+		material.onBeforeCompile = (shader, renderer) => {
+			patchDepth.call(material, shader, renderer);
+			Object.assign(shader.uniforms, resources.tokenLighting);
+			shader.vertexShader = VOXEL_LIGHT_SAMPLING + `
+				uniform vec3 tokenSkyLight;
+				varying vec3 vTokenLight;
+			` + shader.vertexShader.replace("#include <begin_vertex>", `
+				#include <begin_vertex>
+				// Sample along the standee's vertical centerline, slightly in from
+				// its ends. Turning the billboard cannot move it across the field.
+				vec3 p = (modelMatrix * vec4(0.0, position.y * 0.75, 0.0, 1.0)).xyz;
+				vec4 localLight = sampleVoxelLightVolumes(p);
+				vTokenLight = vec3(0.5) + 0.5 * tokenSkyLight * localLight.a + 1.1 * localLight.rgb;
+			`);
+			shader.fragmentShader = "varying vec3 vTokenLight;\n" + shader.fragmentShader.replace(
+				"#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= vTokenLight;"
+			);
+		};
+	}
 	const mesh = new THREE.Mesh(geometry, material);
 	mesh.position.y = bottomOffset + height / 2;
 	mesh.renderOrder = ACTOR_TOKEN_RENDER_ORDER.NORMAL;

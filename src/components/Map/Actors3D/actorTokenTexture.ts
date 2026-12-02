@@ -303,6 +303,7 @@ export async function createActorTokenTexture(
 	if (image) {
 		drawImageContain(ctx, image, size);
 		const texture = createTextureFromCanvas(canvas);
+		texture.userData.hasActorArtwork = true;
 		// Alpha-derived pick bounds only matter for true cutouts -- the layer's
 		// precise pick filter is gated on actor.cutout. Opaque portraits keep
 		// the generous full-quad pick, so skip the full-canvas alpha scan.

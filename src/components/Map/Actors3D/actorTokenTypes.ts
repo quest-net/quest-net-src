@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { ActorSize, Position } from "../../../domains/Actor/Actor";
 import type { FogVolumeTexture } from "../mapVolumetricFog";
 import type { HeroOcclusionUniforms } from "../Terrain/materials/materialTypes";
+import type { VoxelLightVolumes } from "../Terrain/shaders/voxelLightSampling";
 
 export type ActorKind = "character" | "entity";
 
@@ -39,6 +40,10 @@ export interface ThreeDSceneResources {
 	scene: THREE.Scene;
 	hemisphereLight: THREE.HemisphereLight;
 	directionalLight: THREE.DirectionalLight;
+	tokenLighting: {
+		voxelLightVolumes: THREE.IUniform<VoxelLightVolumes>;
+		tokenSkyLight: THREE.IUniform<THREE.Color>;
+	};
 	camera: THREE.Camera;
 	domElement: HTMLCanvasElement;
 	occlusionTargets: THREE.Object3D[];

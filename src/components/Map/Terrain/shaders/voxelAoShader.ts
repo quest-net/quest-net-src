@@ -13,6 +13,7 @@
 // same darkest-stop the old per-vertex curve used.
 
 import * as THREE from 'three';
+import { VOXEL_LIGHT_SAMPLING } from './voxelLightSampling';
 import type { VoxelLightVolume, VoxelTerrainOccupancy } from '../geometry/VoxelTerrainGeometryUtils';
 
 /** World-space radius of the AO falloff kernel, in tactical units. */
@@ -293,22 +294,12 @@ export function applyVoxelLightPatch(
 		console.warn('Voxel light: shader anchor missing; light field is off');
 		return;
 	}
-	shader.uniforms.voxelSkyField = { value: ao.sky.texture };
-	shader.uniforms.voxelSkyOrigin = { value: ao.sky.origin };
-	shader.uniforms.voxelSkySize = { value: ao.sky.size };
-	shader.uniforms.voxelGlowField = { value: ao.glow.texture };
-	shader.uniforms.voxelGlowOrigin = { value: ao.glow.origin };
-	shader.uniforms.voxelGlowSize = { value: ao.glow.size };
+	shader.uniforms.voxelLightVolumes = { value: ao };
 	shader.fragmentShader = shader.fragmentShader
 		.replace(
 			'void main() {',
 			[
-				'uniform highp sampler3D voxelSkyField;',
-				'uniform vec3 voxelSkyOrigin;',
-				'uniform vec3 voxelSkySize;',
-				'uniform highp sampler3D voxelGlowField;',
-				'uniform vec3 voxelGlowOrigin;',
-				'uniform vec3 voxelGlowSize;',
+				VOXEL_LIGHT_SAMPLING,
 				'bool voxelLightInBox(vec3 uvw) {',
 				'	return all(greaterThanEqual(uvw, vec3(0.0))) && all(lessThanEqual(uvw, vec3(1.0)));',
 				'}',
@@ -317,18 +308,12 @@ export function applyVoxelLightPatch(
 				'	vec3 p = worldPos + normal * (voxelAoVoxelSize * 0.5);',
 				'	vec3 uvw = (p - voxelAoOrigin) / voxelAoSize;',
 				'	if (!voxelLightInBox(uvw)) return vec4(0.0, 0.0, 0.0, 1.0);',
-				// Each volume is cropped to where it varies; outside its box sky is
-				// open (1) and glow is 0. textureLod: these reads sit in branches.
-				'	vec3 skyUvw = (p - voxelSkyOrigin) / voxelSkySize;',
-				'	float sky = voxelLightInBox(skyUvw) ? textureLod(voxelSkyField, skyUvw, 0.0).r : 1.0;',
-				'	vec3 glowUvw = (p - voxelGlowOrigin) / voxelGlowSize;',
-				'	vec3 glow = voxelLightInBox(glowUvw) ? textureLod(voxelGlowField, glowUvw, 0.0).rgb : vec3(0.0);',
 				// Solid cells hold no light, so filtering next to a wall would pull
 				// the value toward 0. Re-weight over the open cells (occupancy is on
 				// the same grid); clamp because glass/lava count as solid there yet
 				// carry light.
 				'	float openShare = max(1.0 - textureLod(voxelAoOccupancy, uvw, 0.0).r, 0.25);',
-				'	return min(vec4(glow, sky) / openShare, vec4(1.0));',
+				'	return min(sampleVoxelLightVolumes(p) / openShare, vec4(1.0));',
 				'}',
 				'void main() {',
 			].join('\n')

@@ -7,7 +7,7 @@ import { getMaxVoxelSurfaceHeight } from "../../../../domains/VoxelTerrain/Voxel
 import type { ThreeDSceneResources } from "../../Actors3D/actorTokenTypes";
 import { CelestialDisc } from "../../CelestialDisc";
 import { getShadowCameraBounds } from "../../shadowCameraBounds";
-import { THREE_D_MAP_DOF } from "../../threeDMapConstants";
+import { THREE_D_MAP_DOF, THREE_D_MAP_LIGHTING } from "../../threeDMapConstants";
 import {
 	applyVoxelTerrainSky,
 	applyVoxelTerrainDirectionalLight,
@@ -44,6 +44,11 @@ export function useTerrainEnvironment(
 	useEffect(() => {
 		if (!resources) return;
 		applyVoxelTerrainSky(resources.scene, resources.hemisphereLight, terrainBackgroundColor, intensity);
+		const fill = resources.hemisphereLight;
+		// Neutral daylight corresponds to the colors baked into the illustration.
+		resources.tokenLighting.tokenSkyLight.value.copy(fill.color).multiplyScalar(
+			fill.intensity / (Math.PI * THREE_D_MAP_LIGHTING.HEMISPHERE_INTENSITY_MULTIPLIER)
+		);
 	}, [resources, terrainBackgroundColor, intensity]);
 
 	// directional light + shadow camera bounds

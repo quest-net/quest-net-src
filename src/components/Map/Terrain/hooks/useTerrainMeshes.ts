@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { EMPTY_VOXEL_LIGHT } from "../shaders/voxelLightSampling";
 import type { ThreeDSceneResources } from "../../Actors3D/actorTokenTypes";
 import type { VoxelTerrainGeometryResult } from "./useVoxelTerrainGeometryWorker";
 import { createFogVolumeTexture, type FogVolumeTexture } from "../../mapVolumetricFog";
@@ -83,6 +84,7 @@ export function useTerrainMeshes(
 					res.animationCallbacks.delete(cb);
 				}
 				res.setFogVolume?.(null);
+				res.tokenLighting.voxelLightVolumes.value = EMPTY_VOXEL_LIGHT;
 				disposeTerrainResources(terrain);
 				terrainResourcesRef.current = null;
 				res.occlusionTargets.length = 0;
@@ -110,6 +112,7 @@ export function useTerrainMeshes(
 				resources.animationCallbacks.delete(cb);
 			}
 			resources.setFogVolume?.(null);
+			resources.tokenLighting.voxelLightVolumes.value = EMPTY_VOXEL_LIGHT;
 			disposeTerrainResources(old);
 			terrainResourcesRef.current = null;
 			resources.occlusionTargets.length = 0;
@@ -130,6 +133,8 @@ export function useTerrainMeshes(
 		const voxelAo = createVoxelAoTexture(terrainGeometry.occupancy, {
 			performanceMode,
 		});
+		resources.tokenLighting.voxelLightVolumes.value = terrainGeometry.occupancy.light && !performanceMode
+			? voxelAo : EMPTY_VOXEL_LIGHT;
 		const fogTexture = terrainGeometry.fogVolume
 			? createFogVolumeTexture(terrainGeometry.fogVolume)
 			: null;
