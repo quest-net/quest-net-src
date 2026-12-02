@@ -26,7 +26,7 @@ export default async function moveRevert(kit) {
 		const svc = qn.actions;
 		const send = svc.sendActionRequest;
 		svc.sendActionRequest = (...args) => setTimeout(() => send(...args), 600);
-		if (noFix) svc.reapplyPendingMoves = () => {};
+		if (noFix) svc.reapplyPendingWrites = () => {};
 	}, process.argv.includes("--no-fix"));
 
 	// Sample P1's view of Aria's committed tile every 5ms for 2.5s.
@@ -55,4 +55,23 @@ export default async function moveRevert(kit) {
 	assert.ok(!path.slice(path.indexOf(newTile)).includes(`${from.x},${from.y}`), "P1 saw Aria move once, without bouncing back");
 	const dmPos = await dm.state((c) => c.GameState.Characters[0].Position);
 	assert.deepEqual([dmPos.x, dmPos.y], [to.x, to.y], "the DM applied the move");
+
+	// Same race for an actor:edit: a field P1 just typed must not flip back
+	// (the character sheet copies it into the input, dropping keystrokes).
+	const renamed = "Aria Renamed";
+	const oldName = await p1.eval((qn, id) => {
+		const name = () => qn.campaign.GameState.Characters.find((c) => c.Id === id).Name;
+		window.__names = [];
+		const timer = setInterval(() => window.__names.push(name()), 5);
+		setTimeout(() => clearInterval(timer), 2500);
+		return name();
+	}, id);
+	await p1.eval((qn, a) => qn.actions.execute("actor:edit", { actorId: a.id, updates: { Name: a.renamed } }), { id, renamed });
+	await sleep(150);
+	await dm.act("dice:roll", { actorId: aria, expr: "1d20", total: 4, breakdown: "[4]" }); // predates the edit
+	await sleep(2600);
+	const names = (await p1.eval(() => window.__names)).filter((v, i, all) => v !== all[i - 1]);
+	console.log(`P1 saw Aria's name: ${names.join(" -> ")}`);
+	assert.equal(names.at(-1), renamed, "the new name sticks");
+	assert.ok(!names.slice(names.indexOf(renamed)).includes(oldName), "P1's edit never flipped back to the old name");
 }

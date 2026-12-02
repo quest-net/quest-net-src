@@ -4,7 +4,8 @@ import { Context } from "../../domains/Context/Context";
 import { canPerformAction, ACTION_REGISTRY, normalizeActionParams } from "./ActionRegistry";
 import type { Campaign } from "../../domains/Campaign/Campaign";
 import { CampaignUtils } from "../../domains/Campaign/CampaignUtils";
-import { ActorUtils } from "../../domains/Actor/ActorUtils";
+import { ActorUtils, getAllActors } from "../../domains/Actor/ActorUtils";
+import { toPlain } from "../../utils/toPlain";
 import { StateSync } from "../StateSync";
 import { CampaignMutationRecorder } from "../CampaignMutationRecorder";
 import { ImageService } from "../ImageService";
@@ -30,7 +31,16 @@ const PING_INTERVAL_MS = 3000;
 // ping shares one ordered data channel with bulk terrain/image transfers.
 const PING_TIMEOUT_MS = 15000;
 const PEER_RECONCILE_INTERVAL_MS = 2000;
-const PENDING_MOVE_TTL_MS = 5000;
+const PENDING_WRITE_TTL_MS = 5000;
+
+interface PendingActorWrite {
+	seq: number;
+	actorId: string;
+	field: string;
+	/** Plain and private to this map; cloned on every reapply. */
+	value: unknown;
+	sentAt: number;
+}
 
 export class ActionService {
 	private context: Context;
@@ -66,11 +76,13 @@ export class ActionService {
 	private mutationChain: Promise<unknown> = Promise.resolve();
 	// Player only: incoming DM states land one at a time, in order.
 	private playerApplyChain: Promise<void> = Promise.resolve();
-	// Player only: moves applied optimistically that no DM update has
-	// acknowledged yet, by actorId. A DM broadcast built before the DM handled
-	// a move would otherwise put the actor back until the echo arrived -- the
-	// "snap back, then forward" teleport, worse with more players in the room.
-	private pendingMoves = new Map<string, { seq: number; position: Position; sentAt: number }>();
+	// Player only: actor fields written optimistically (actor:move's Position,
+	// actor:edit's updates) that no DM update has acknowledged yet, keyed
+	// "actorId:field". A DM broadcast built before the DM handled the request
+	// would otherwise put the old value back until the echo arrived -- the
+	// "snap back, then forward" teleport for moves, and a typed field resetting
+	// under the player's cursor for edits. Worse with more players in the room.
+	private pendingWrites = new Map<string, PendingActorWrite>();
 	// Request numbers; time-based so they keep rising across reconnects.
 	private lastRequestSeq = 0;
 
@@ -213,7 +225,7 @@ export class ActionService {
 	): Promise<void> {
 		// Prepare the plain clone before it lands on the proxy so terrain
 		// hydration doesn't pay the proxy-tracking cost.
-		this.reapplyPendingMoves(isolatedCampaign, acks?.[this.context.User.Id] ?? 0);
+		this.reapplyPendingWrites(isolatedCampaign, acks?.[this.context.User.Id] ?? 0);
 		await TerrainStorageService.prepareCampaignAfterLoad(isolatedCampaign);
 		const refreshedInfo =
 			CampaignLoadingService.buildPlayerInfo(isolatedCampaign);
@@ -529,6 +541,7 @@ export class ActionService {
 
 		const seq = (this.lastRequestSeq = Math.max(this.lastRequestSeq + 1, Date.now()));
 		if (actionKey === "actor:move") this.trackPendingMove(params, seq);
+		if (actionKey === "actor:edit") this.trackPendingEdit(params, seq);
 
 		// Send request to DM (fire and forget)
 		this.sendActionRequest({
@@ -557,35 +570,58 @@ export class ActionService {
 			gameState?.Characters.find((a) => a.Id === actorId) ??
 			gameState?.Entities.find((a) => a.Id === actorId);
 		if (!actor) return;
-		this.pendingMoves.set(actorId, {
+		this.trackPendingWrite(actorId, "Position", roundVoxelPosition({
+			...position,
+			terrainId: position.terrainId ?? actor.Position.terrainId,
+		}), seq);
+	}
+
+	/** Remembers each field of an actor:edit sent to the DM (see pendingWrites). */
+	private trackPendingEdit(
+		params: { actorId?: unknown; updates?: Record<string, unknown> } | undefined,
+		seq: number
+	): void {
+		const actorId = params?.actorId;
+		if (typeof actorId !== "string" || !params?.updates) return;
+		for (const [field, value] of Object.entries(params.updates)) {
+			this.trackPendingWrite(actorId, field, value, seq);
+		}
+	}
+
+	private trackPendingWrite(actorId: string, field: string, value: unknown, seq: number): void {
+		this.pendingWrites.set(`${actorId}:${field}`, {
 			seq,
-			position: roundVoxelPosition({
-				...position,
-				terrainId: position.terrainId ?? actor.Position.terrainId,
-			}),
+			actorId,
+			field,
+			value: structuredClone(toPlain(value)),
 			sentAt: Date.now(),
 		});
 	}
 
 	/**
-	 * Keeps still-unacknowledged moves on an incoming DM state. `acked` is the
-	 * highest request of ours the DM had handled when it built that state; moves
-	 * up to it are already in (or were rejected by) the state and are dropped.
-	 * Only the position is restored: the move's log line arrives with the echo.
+	 * Keeps still-unacknowledged actor writes on an incoming DM state. `acked` is
+	 * the highest request of ours the DM had handled when it built that state;
+	 * writes up to it are already in (or were rejected by) the state and are
+	 * dropped. Only the field is restored, not the action's side effects (e.g. a
+	 * move's log line): those arrive with the echo.
 	 */
-	private reapplyPendingMoves(campaign: Campaign, acked: number): void {
+	private reapplyPendingWrites(campaign: Campaign, acked: number): void {
 		const now = Date.now();
-		for (const [actorId, move] of this.pendingMoves) {
+		for (const [key, write] of this.pendingWrites) {
 			// The timeout only guards a request the DM never answered (e.g. lost
 			// while reconnecting); normally the ack arrives within one round trip.
-			if (move.seq <= acked || now - move.sentAt > PENDING_MOVE_TTL_MS) {
-				this.pendingMoves.delete(actorId);
+			if (write.seq <= acked || now - write.sentAt > PENDING_WRITE_TTL_MS) {
+				this.pendingWrites.delete(key);
 				continue;
 			}
-			const actor =
-				campaign.GameState.Characters.find((a) => a.Id === actorId) ??
-				campaign.GameState.Entities.find((a) => a.Id === actorId);
-			if (actor) actor.Position = { ...move.position };
+			const actor = getAllActors(campaign).find((a) => a.Id === write.actorId);
+			// Cloned per state: the campaign lands on the Valtio store, which adopts
+			// the objects it is given.
+			if (!actor) continue;
+			const fields = actor as unknown as Record<string, unknown>;
+			// An edit to undefined clears the field, as editActor's JSON echo will.
+			if (write.value === undefined) delete fields[write.field];
+			else fields[write.field] = structuredClone(write.value);
 		}
 	}
 
