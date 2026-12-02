@@ -12,6 +12,7 @@ import { type Room, type ActionSend } from "../../domains/Room/Room";
 import type { UserState } from "trystero";
 import { bumpPresence, markCampaignUpdated } from "../../domains/Context/contextStore";
 import { snapshot } from "valtio";
+import { applyPatch, compare } from "fast-json-patch";
 import { RoomService } from "../../domains/Room/RoomService";
 import { LogUtils } from "../../domains/Log/LogUtils";
 import { User } from "../../domains/User/User";
@@ -217,11 +218,21 @@ export class ActionService {
 		const refreshedInfo =
 			CampaignLoadingService.buildPlayerInfo(isolatedCampaign);
 
-		// Land the new authoritative campaign + refreshed metadata directly on
-		// the proxy store (this.context). Valtio re-renders the components that
-		// read these fields — no manual trigger, and no captured-reference
-		// staleness, because the proxy is the single source of truth.
-		this.context.ActiveCampaign = isolatedCampaign;
+		// Land the new authoritative campaign on the proxy store. Same campaign:
+		// write only what differs, so untouched subtrees keep their proxies and
+		// snapshots (replacing the whole tree re-proxied every object, re-rendered
+		// every reader and left a campaign's worth of garbage per update -- the
+		// source of multi-hundred-ms GC pauses on players). The diff is against
+		// the store's actual values, so optimistic edits are overwritten the same
+		// way a wholesale replace would. `isolatedCampaign` is a private clone that
+		// is dropped after this, so nothing in the store aliases StateSync's
+		// baseline (which it patches in place, invisibly to Valtio).
+		const current = this.context.ActiveCampaign;
+		if (current?.Id === isolatedCampaign.Id) {
+			applyPatch(current, compare(current, isolatedCampaign), false, true);
+		} else {
+			this.context.ActiveCampaign = isolatedCampaign;
+		}
 
 		const idx = this.context.Campaigns.findIndex(
 			(c) => c.Id === refreshedInfo.Id

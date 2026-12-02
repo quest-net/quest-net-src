@@ -42,6 +42,8 @@ Action handlers mutate the campaign **in place** through the Valtio proxy (`cont
 
 `StateSync` broadcasts campaign state to peers using delta patches (fast-json-patch) with compression via `StateUpdateCompression`. A full-state fallback fires periodically or on desync detection. The DM's secret `Campaign.Id` is replaced with the public `RoomCode` before broadcast to players.
 
+Players apply each update by diffing a private clone into the existing `ActiveCampaign` proxy (`compare` + `applyPatch` in `ActionService.applyPlayerStateUpdate`), never by replacing it: replacing re-proxies the whole tree and caused 200-750ms GC pauses. Never put objects StateSync still holds (its patched-in-place baseline) into the store: Valtio 2's `proxy()` adopts an object as its backing target, so later in-place edits to it bypass Valtio and the UI silently goes stale. `test-kit/scenarios/player-sync.mjs` guards convergence; `lag-spikes.mjs` measures the pauses.
+
 ### Migration System
 
 Versioned migrations in `src/migrations/` transform saved Context objects across schema changes. On migration failure, backups are written to localStorage.

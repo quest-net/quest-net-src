@@ -44,6 +44,15 @@ stands the actor in a lab of walls, roofs, a pit and an upper floor and sweeps
 resolution (512 / 1024 / 2048) with 35 tokens and 2048px portraits:
 load blocking, frame times and texture memory (report in
 `test-kit/out/token-res-bench.json`).
+`player-sync.mjs` guards players patching state into their existing campaign
+(an item the DM gives appears in the open Inventory panel; after a burst of
+mixed actions each player's campaign equals the DM's sanitized one).
+`lag-spikes.mjs` (headed, ~2 min; `LAG_SOAK=<ms>` for a longer soak,
+`LAG_ALLOC=1` for allocation sampling) loads a real campaign export
+(`LAG_FIXTURE`, `LAG_CHARS`) and records long frames, GC and CPU profiles per
+peer (report in `test-kit/out/lag-spikes.json`). `KIT_MODE=production` runs any
+scenario with Vite's production mode, which drops MODE-gated dev extras such as
+Valtio's debug-value walk while keeping the dev hooks.
 A scenario can `export const options`
 for `startKit`, e.g. `{ characters: ["Beast Tamer", null] }` to choose which
 character each player claims (`null` leaves that player on character select).

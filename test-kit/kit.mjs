@@ -175,6 +175,8 @@ export async function startKit({
 	process.env.VITE_RELAY_URLS = `ws://localhost:${relayPort}`;
 	kit.vite = await createServer({
 		root: ROOT,
+		// KIT_MODE=production drops MODE-gated dev extras (e.g. Valtio's debug-value walk) but keeps the DEV hooks.
+		mode: process.env.KIT_MODE,
 		logLevel: "warn",
 		server: { port, strictPort: true },
 	});
