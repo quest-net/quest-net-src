@@ -475,7 +475,8 @@ export default function MapScene({
 			selectedActorObject.Position,
 			selectedActorMoveSpeed ?? ACTOR_TOKEN_DESCRIPTOR_DEFAULTS.MOVE_SPEED,
 			selectedActorCanFly ?? false,
-			campaign.Settings.MovementSettings
+			campaign.Settings.MovementSettings,
+			true
 		).tiles;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [
@@ -804,6 +805,7 @@ export default function MapScene({
 						}
 						onTrackedActorVisualChange={handleTrackedActorVisualChange}
 						draggableHeightRange={draggableHeightRange}
+						movementSettings={campaign.Settings.MovementSettings}
 					/>
 					{/* Stays MOUNTED while Follow holds the pointer, and gates its input
 					    on interactionMode instead: unmounting would tear down and rebuild
@@ -821,6 +823,7 @@ export default function MapScene({
 							movementRange={movementRange}
 							remainingMovementRange={remainingMovementRange}
 							hoveredTile={hoveredTile}
+							targeting={!!targetingRequest}
 							restrictMovementToRange={restrictMovementToRange}
 							preserveFlyingHeightOnTileMove={preserveFlyingHeightOnTileMove}
 							isCombatActive={isCombatActive}

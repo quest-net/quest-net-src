@@ -54,6 +54,9 @@ import {
 import { disposeObject3D, setRaycasterFromPointer } from "../mapSceneUtils";
 import { targetingStore } from "../Targeting/targetingStore";
 import { VOXEL_LIGHT_SAMPLING } from "../Terrain/shaders/voxelLightSampling";
+import { movementWaypoints } from "../Movement3D/movementPath";
+import { calculateVoxelMovementRange, getVoxelMovementPath } from "../../../domains/VoxelTerrain/VoxelMovementUtilities";
+import type { MovementSettings } from "../../../domains/CampaignSetting/CampaignSetting";
 
 // Live-pose tokens chase their latest target with exponential smoothing in the
 // rAF tick instead of restarting a fixed-duration ease per packet. The pose
@@ -115,6 +118,8 @@ interface ThreeDActorLayerProps {
 	 * the terrain (DMs, or restriction off).
 	 */
 	draggableHeightRange?: { min: number; max: number } | null;
+	/** Prices the route a moved token walks; must match what the mover's preview used. */
+	movementSettings: Pick<MovementSettings, "heightCostLookup" | "flyingIgnoresHeight">;
 }
 
 interface ColorHandle {
@@ -141,6 +146,12 @@ interface ActorMoveAnimation {
 	to: THREE.Vector3;
 	startedAt: number;
 	durationMs: number;
+	route?: {
+		points: THREE.Vector3[];
+		distances: number[];
+		length: number;
+		next: number;
+	};
 }
 
 interface ActorVisualHandles {
@@ -950,6 +961,7 @@ export function ThreeDActorLayer({
 	trackedActor,
 	onTrackedActorVisualChange,
 	draggableHeightRange,
+	movementSettings,
 }: ThreeDActorLayerProps) {
 	// Stash callable/external dependencies in refs so a fresh ImageService
 	// (e.g., after a campaign switch) or a new onActorClick callback
@@ -981,6 +993,8 @@ export function ThreeDActorLayer({
 	const selectionHandlesRef = useRef<Map<string, SelectionHandles>>(new Map());
 	const actorGroupsRef = useRef<Map<string, THREE.Group>>(new Map());
 	const targetPositionsRef = useRef<Map<string, THREE.Vector3>>(new Map());
+	// Each actor's tile as of the last render, the origin of its next route.
+	const lastCellsRef = useRef<Map<string, Position>>(new Map());
 	const moveAnimationsRef = useRef<Map<string, ActorMoveAnimation>>(new Map());
 	const moveAnimationRafRef = useRef(0);
 	const previousVisualPositionsRef = useRef<Map<string, THREE.Vector3>>(new Map());
@@ -1067,11 +1081,17 @@ export function ThreeDActorLayer({
 		for (const [key, animation] of Array.from(moveAnimationsRef.current)) {
 			const rawT = (now - animation.startedAt) / animation.durationMs;
 			const t = Math.min(1, Math.max(0, rawT));
-			animation.group.position.lerpVectors(
-				animation.from,
-				animation.to,
-				easeInOutCubic(t)
-			);
+			const route = animation.route;
+			if (route) {
+				const distance = t * route.length;
+				while (route.next < route.points.length - 1 && distance >= route.distances[route.next]) route.next++;
+				const i = route.next;
+				const span = route.distances[i] - route.distances[i - 1];
+				animation.group.position.lerpVectors(route.points[i - 1], route.points[i],
+					span > 0 ? (distance - route.distances[i - 1]) / span : 1);
+			} else {
+				animation.group.position.lerpVectors(animation.from, animation.to, easeInOutCubic(t));
+			}
 
 			if (t >= 1) {
 				animation.group.position.copy(animation.to);
@@ -1946,10 +1966,13 @@ export function ThreeDActorLayer({
 		for (const key of Array.from(visualHandlesRef.current.keys())) {
 			if (!liveKeys.has(key)) {
 				disposeActorVisual(key);
+				lastCellsRef.current.delete(key);
 			}
 		}
 
 		for (const [key, actor] of descriptorsByKeyRef.current) {
+			const fromCell = lastCellsRef.current.get(key);
+			lastCellsRef.current.set(key, actor.position);
 			const visualSignature = createActorVisualSignature(actor, isDM, performanceMode);
 			const visual = visualHandlesRef.current.get(key);
 			if (visual && visual.visualSignature !== visualSignature) {
@@ -1997,16 +2020,42 @@ export function ThreeDActorLayer({
 			}
 
 			targetPositionsRef.current.set(key, nextTarget.clone());
-			moveAnimationsRef.current.set(key, {
+			const animation: ActorMoveAnimation = {
 				group: actorGroup,
 				from: actorGroup.position.clone(),
 				to: nextTarget,
 				startedAt: now,
 				durationMs: getMovementAnimationDuration(actorGroup.position, nextTarget),
-			});
+			};
+			// Walk the cheapest route the mover saw: every client runs the same
+			// pathfinding on the same terrain and settings, so nothing is synced.
+			// Out of range (teleport, spawn, DM move past MoveSpeed): slide straight.
+			const step = currentTarget && fromCell && fromCell.terrainId === actor.position.terrainId &&
+				Math.max(Math.abs(fromCell.x - actor.position.x), Math.abs(fromCell.y - actor.position.y)) <= actor.moveSpeed
+				? calculateVoxelMovementRange(terrain, fromCell, actor.moveSpeed, actor.canFly, movementSettings, true).tiles
+					.find(t => t.x === actor.position.x && t.y === actor.position.y && t.h === actor.position.h)
+				: undefined;
+			if (currentTarget && step?.previous) {
+				const points = movementWaypoints(getVoxelMovementPath(step), terrain);
+				// The remembered tile can lag a pose- or drag-driven target. Only play
+				// a route whose endpoints match this change.
+				if (points[0].equals(currentTarget) && points[points.length - 1].equals(nextTarget)) {
+					const prior = moveAnimationsRef.current.get(key)?.route;
+					const remaining = prior ? prior.points.slice(prior.next) : [points[0]];
+					const joined = [animation.from, ...remaining, ...points.slice(1)];
+					const distances = [0];
+					for (let i = 1; i < joined.length; i++) {
+						distances.push(distances[i - 1] + joined[i].distanceTo(joined[i - 1]));
+					}
+					const length = distances[distances.length - 1];
+					animation.route = { points: joined, distances, length, next: 1 };
+					animation.durationMs = THREE.MathUtils.clamp(length * 145, 180, 2200);
+				}
+			}
+			moveAnimationsRef.current.set(key, animation);
 			scheduleMoveAnimationTick();
 		}
-	}, [characters, entities, cutoutImageIds, terrain, isDM, performanceMode]);
+	}, [characters, entities, cutoutImageIds, terrain, isDM, performanceMode, movementSettings]);
 
 	useEffect(() => {
 		return () => {

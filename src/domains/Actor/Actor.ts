@@ -167,13 +167,16 @@ export interface StatusSlot {
 	ScriptVars?: ScriptVars;
 }
 
-export interface Position {
+export interface MovementCell {
+	x: number;
+	y: number;
+	h: number;
+}
+
+export interface Position extends MovementCell {
 	/**
 	 * Which VoxelTerrain this position lives in. The single source of truth for
 	 * where an actor is and what terrain renders when it is selected.
 	 */
 	terrainId: string;
-	x: number;
-	y: number;
-	h: number;
 }

@@ -145,6 +145,18 @@ export const THREE_D_MOVEMENT_HIGHLIGHT = {
 	HOVER_RENDER_ORDER: 82,
 } as const;
 
+// Hover route preview (Movement3D/MovementPathPreview.tsx). Lengths in tiles.
+// Opaque dashes on purpose: a translucent Line2 doubles its alpha at every joint.
+export const THREE_D_MOVEMENT_ROUTE = {
+	COLOR: 0xe2e8f0,
+	LINE_WIDTH_PX: 2,
+	DASH_SIZE: 0.16,
+	GAP_SIZE: 0.12,
+	END_DOT_RADIUS: 0.07,
+	Y_OFFSET: 0.06,
+	RENDER_ORDER: 84,
+} as const;
+
 export const THREE_D_HERO_OCCLUSION = {
 	// World-space radius (in tactical units, ~1 = one tile) of the sightline cone
 	// at the focused actor. Fragments within this radius of the camera->actor axis

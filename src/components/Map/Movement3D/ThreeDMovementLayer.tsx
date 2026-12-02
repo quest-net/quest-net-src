@@ -25,6 +25,7 @@ import {
 } from "./movement3DHelpers";
 import { disposeObject3D, setRaycasterFromPointer } from "../mapSceneUtils";
 import { targetingStore } from "../Targeting/targetingStore";
+import { MovementPathPreview } from "./MovementPathPreview";
 
 // Tolerance for "actor is in front of terrain" comparisons. Pick meshes are
 // transparent and disable depth testing, so we rely on raycaster distance.
@@ -54,6 +55,7 @@ interface ThreeDMovementLayerProps {
 	movementRange: VoxelMovementTile[];
 	remainingMovementRange: VoxelMovementTile[] | null;
 	hoveredTile: HoveredTile | null;
+	targeting: boolean;
 	restrictMovementToRange: boolean;
 	preserveFlyingHeightOnTileMove: boolean;
 	isCombatActive: boolean;
@@ -233,6 +235,7 @@ export function ThreeDMovementLayer({
 	movementRange,
 	remainingMovementRange,
 	hoveredTile,
+	targeting,
 	restrictMovementToRange,
 	preserveFlyingHeightOnTileMove,
 	isCombatActive,
@@ -732,5 +735,11 @@ export function ThreeDMovementLayer({
 		};
 	}, [resources, terrain, terrainIndex]);
 
-	return null;
+	if (!hoveredTile || !selectedActorObject || !canControlSelected || isItemEntity(selectedActorObject) ||
+		targeting || interactionMode !== "world-pointer") return null;
+	const h = resolveMoveTargetHeight(hoveredTile, selectedActorObject, terrainIndex, preserveFlyingHeightOnTileMove);
+	const key = tileHeightKey(hoveredTile.x, hoveredTile.y, h);
+	if (restrictMovementToRange && isCombatActive && !remainingRangeMap?.has(key)) return null;
+	const tile = movementRangeMap.get(key);
+	return tile?.previous ? <MovementPathPreview tile={tile} terrain={terrain} resources={resources} /> : null;
 }

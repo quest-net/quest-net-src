@@ -1,4 +1,4 @@
-import type { Position } from "../Actor/Actor";
+import type { MovementCell, Position } from "../Actor/Actor";
 import type { Character } from "../Character/Character";
 import type { Entity } from "../Entity/Entity";
 import type { MovementSettings } from "../CampaignSetting/CampaignSetting";
@@ -19,22 +19,22 @@ import {
 	type VoxelMovementAdjacency,
 } from "./VoxelMovementAdjacency";
 
-export interface VoxelMovementTile {
-	x: number;
-	y: number;
-	h: number;
+export interface VoxelMovementTile extends MovementCell {
 	cost: number;
+	previous?: VoxelMovementTile;
+}
+
+export function getVoxelMovementPath(tile: VoxelMovementTile): MovementCell[] {
+	const path: MovementCell[] = [];
+	for (let step: VoxelMovementTile | undefined = tile; step; step = step.previous) {
+		path.push({ x: step.x, y: step.y, h: step.h });
+	}
+	return path.reverse();
 }
 
 export interface VoxelMovementRangeResult {
 	tiles: VoxelMovementTile[];
 	costs: Map<string, number>;
-}
-
-interface PathNode {
-	x: number;
-	y: number;
-	h: number;
 }
 
 class PriorityQueue<T> {
@@ -266,7 +266,8 @@ export function calculateVoxelMovementRange(
 	movementSettings: Pick<
 		MovementSettings,
 		"heightCostLookup" | "flyingIgnoresHeight"
-	>
+	>,
+	trackPath = false
 ): VoxelMovementRangeResult {
 	const start = roundVoxelPosition(from);
 	const budget = getMoveSpeedBudget(moveSpeed);
@@ -288,36 +289,28 @@ export function calculateVoxelMovementRange(
 		? null
 		: getVoxelMovementAdjacency(terrain);
 
-	const addBestTile = (x: number, y: number, h: number, cost: number) => {
-		const key = tileHeightKey(x, y, h);
-		const existing = bestTiles.get(key);
-		if (!existing || cost < existing.cost) {
-			bestTiles.set(key, { x, y, h, cost });
-			costs.set(key, cost);
-		}
-	};
-
-	addBestTile(start.x, start.y, start.h, 0);
+	const startTile = { x: start.x, y: start.y, h: start.h, cost: 0 };
+	const startKey = tileHeightKey(start.x, start.y, start.h);
+	bestTiles.set(startKey, startTile);
+	costs.set(startKey, 0);
 
 	if (budget <= 0) {
 		return { tiles: Array.from(bestTiles.values()), costs };
 	}
 
-	const queue = new PriorityQueue<PathNode>();
-	const nodeCosts = new Map<string, number>();
+	const queue = new PriorityQueue<VoxelMovementTile>();
+	queue.enqueue(startTile, 0);
 
-	const startKey = tileHeightKey(start.x, start.y, start.h);
-	nodeCosts.set(startKey, 0);
-	queue.enqueue({ x: start.x, y: start.y, h: start.h }, 0);
-
-	const relax = (nx: number, ny: number, nh: number, newCost: number) => {
+	const relax = (previous: VoxelMovementTile, nx: number, ny: number, nh: number, newCost: number) => {
 		if (newCost > budget) return;
 		const nextKey = tileHeightKey(nx, ny, nh);
-		const existingCost = nodeCosts.get(nextKey);
+		const existingCost = costs.get(nextKey);
 		if (existingCost !== undefined && existingCost <= newCost) return;
-		nodeCosts.set(nextKey, newCost);
-		queue.enqueue({ x: nx, y: ny, h: nh }, newCost);
-		addBestTile(nx, ny, nh, newCost);
+		const tile: VoxelMovementTile = { x: nx, y: ny, h: nh, cost: newCost };
+		if (trackPath) tile.previous = previous;
+		costs.set(nextKey, newCost);
+		bestTiles.set(nextKey, tile);
+		queue.enqueue(tile, newCost);
 	};
 
 	// Vertical cost for a flier to occupy rules-height `h`, measured as the NET
@@ -342,9 +335,8 @@ export function calculateVoxelMovementRange(
 
 	while (!queue.isEmpty()) {
 		const current = queue.dequeue()!;
-		const currentCost = nodeCosts.get(
-			tileHeightKey(current.x, current.y, current.h)
-		)!;
+		const currentCost = current.cost;
+		if (bestTiles.get(tileHeightKey(current.x, current.y, current.h)) !== current) continue;
 
 		if (canFly) {
 			// Lateral flight: step to any standable neighbor cell at the current
@@ -362,7 +354,7 @@ export function calculateVoxelMovementRange(
 					isFlyerStandableCell(index, nx, ny, current.h) &&
 					isSurfaceTransitionReachable(index, current.x, current.y, current.h, nx, ny, current.h)
 				) {
-					relax(nx, ny, current.h, currentCost + 1);
+					relax(current, nx, ny, current.h, currentCost + 1);
 				}
 			}
 
@@ -378,7 +370,7 @@ export function calculateVoxelMovementRange(
 						0,
 						verticalCostAtHeight(nh) - verticalCostAtHeight(current.h)
 					);
-					relax(current.x, current.y, nh, currentCost + stepCost);
+					relax(current, current.x, current.y, nh, currentCost + stepCost);
 				}
 			}
 
@@ -410,7 +402,7 @@ export function calculateVoxelMovementRange(
 						movementSettings.heightCostLookup
 					);
 				}
-				relax(nx, ny, neighbor.h, currentCost + stepCost);
+				relax(current, nx, ny, neighbor.h, currentCost + stepCost);
 			}
 		}
 	}
