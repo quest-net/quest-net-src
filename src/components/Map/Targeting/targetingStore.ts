@@ -19,6 +19,8 @@ export type TargetResult =
 	| { kind: "position"; terrainId: string; x: number; y: number; h: number };
 
 export interface TargetingRequest {
+	/** Opaque id of the requester, so its UI can tell its own request is active. */
+	key?: string;
 	/** Whether clicking an actor token resolves a target. */
 	allowActor: boolean;
 	/** Whether clicking a terrain tile resolves a target. */

@@ -1,6 +1,9 @@
 // domains/Skill/Collection.tsx
 
+import { useSnapshot } from "valtio";
 import { CollectionView, CollectionViewItem } from "../../components/CollectionView/CollectionView";
+import { targetingStore } from "../../components/Map/Targeting/targetingStore";
+import { useActionService } from "../../services/Actions/ActionServiceProvider";
 import { useQuestContext } from "../Context/ContextProvider";
 import { CampaignUtils } from "../Campaign/CampaignUtils";
 import { Actor, SkillSlot } from "../Actor/Actor";
@@ -10,6 +13,12 @@ import { SkillEdit } from "./Edit";
 import { FormDrawer } from "../../components/ui/FormDrawer";
 import { useAnimatedDrawer } from "../../hooks/useAnimatedDrawer";
 import { formatSlotDetails } from "../Actor/ActorCostUtils";
+import {
+	runSkillUse,
+	slotUseAction,
+	slotUseKey,
+	slotUseStore,
+} from "../Actor/ActorSlotUtils";
 
 interface SkillCollectionProps {
 	actor: Actor;
@@ -19,6 +28,9 @@ export function SkillCollection({ actor }: SkillCollectionProps) {
 	const context = useQuestContext();
 	const campaign = CampaignUtils.getActiveCampaign(context);
 	const isDm = context.User.Role === "dm";
+	const { actionService } = useActionService();
+	const targeting = useSnapshot(targetingStore).request;
+	const lastUse = useSnapshot(slotUseStore);
 
 	// Slot detail drawer (read-only) and DM template-edit drawer.
 	const slotDrawer = useAnimatedDrawer<SkillSlot>();
@@ -34,6 +46,8 @@ export function SkillCollection({ actor }: SkillCollectionProps) {
         if (!skill) return null;
 
 			const details = formatSlotDetails(slot, skill, campaign.Settings);
+			const useKey = slotUseKey("skill", actor.Id, slot);
+			const isTargeting = targeting?.key === useKey;
 
 			return {
 				id: `${slot.Id}-${index}`,
@@ -42,6 +56,14 @@ export function SkillCollection({ actor }: SkillCollectionProps) {
 				description: skill.Description,
 				imageId: skill.Image,
 				badge: skill.DiceRoll,
+				uses: slot.UsesLeft !== undefined ? { left: slot.UsesLeft, max: skill.MaxUses } : undefined,
+				actions: [
+					slotUseAction(skill, slot, isTargeting, actionService
+						? () => runSkillUse(actionService, actor, slot, skill)
+						: undefined),
+				],
+				highlighted: isTargeting,
+				pulseAt: lastUse.key === useKey ? lastUse.at : undefined,
 				onClick: () => slotDrawer.open(slot),
 				...(isDm ? { onEdit: () => editDrawer.open(skill) } : {}),
 			};
@@ -58,6 +80,7 @@ export function SkillCollection({ actor }: SkillCollectionProps) {
 				itemNoun={{ singular: "skill", plural: "skills" }}
 				searchEnabled={true}
 				searchPlaceholder="Search skills..."
+				compactGrid
 			/>
 
 			{/* Skill Slot Display Drawer */}

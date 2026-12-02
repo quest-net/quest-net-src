@@ -14,10 +14,7 @@ import {
 	SlotDisplayProperty,
 } from "../../components/SlotDisplay/SlotDisplay";
 import { Actor, SkillSlot } from "../Actor/Actor";
-import {
-	beginTargeting,
-	targetResultToParams,
-} from "../../components/Map/Targeting/targetingStore";
+import { canUseSlot, runSkillUse } from "../Actor/ActorSlotUtils";
 import {
 	formatActionCost,
 	formatStatCost,
@@ -47,8 +44,7 @@ export function SkillSlotDisplay({
 		return null;
 	}
 
-	const canUse = slot.UsesLeft === undefined || slot.UsesLeft > 0;
-	const isTargetable = !!skill.CanTargetActor || !!skill.CanTargetPosition;
+	const canUse = canUseSlot(slot);
 
 	const usesText =
 		slot.UsesLeft !== undefined
@@ -126,29 +122,9 @@ export function SkillSlotDisplay({
 				icon: "icon-[mdi--play]",
 				variant: "primary",
 				disabled: !canUse || !actionService,
-				// Targetable skills enter map targeting mode (the drawer auto-closes
-				// via SlotDisplay); the map dispatches use with the chosen target.
-				// Otherwise the use fires immediately.
-				onRun: () => {
-					if (isTargetable) {
-						beginTargeting({
-							allowActor: !!skill.CanTargetActor,
-							allowPosition: !!skill.CanTargetPosition,
-							label: skill.Name,
-							onResolve: (result) =>
-								actionService?.execute("skill:use", {
-									actorId: actor.Id,
-									skillId: slot.Id,
-									...targetResultToParams(result),
-								}),
-						});
-					} else {
-						actionService?.execute("skill:use", {
-							actorId: actor.Id,
-							skillId: slot.Id,
-						});
-					}
-				},
+				// Targetable skills start map targeting (the drawer auto-closes via
+				// SlotDisplay).
+				onRun: () => actionService && runSkillUse(actionService, actor, slot, skill),
 			},
 			{
 				key: slot.Id,

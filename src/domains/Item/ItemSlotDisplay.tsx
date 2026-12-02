@@ -17,9 +17,11 @@ import {
 } from "../../components/SlotDisplay/SlotDisplay";
 import { Actor, InventorySlot, EquipmentSlot } from "../Actor/Actor";
 import {
-	beginTargeting,
-	targetResultToParams,
-} from "../../components/Map/Targeting/targetingStore";
+	canUseSlot,
+	equipItemSlot,
+	runItemUse,
+	unequipItemSlot,
+} from "../Actor/ActorSlotUtils";
 import {
 	formatActionCost,
 	formatStatCost,
@@ -65,7 +67,7 @@ export function ItemSlotDisplay({
 		campaign.GameState.Characters.some((c) => c.Id === actor.Id) ||
 		campaign.GameState.Entities.some((e) => e.Id === actor.Id);
 
-	const canUse = slot.UsesLeft === undefined || slot.UsesLeft > 0;
+	const canUse = canUseSlot(slot);
 
 	const usesText =
 		slot.UsesLeft !== undefined
@@ -107,8 +109,6 @@ export function ItemSlotDisplay({
 	// actions (Drop / Discard) below a divider.
 	const actions: SlotDisplayAction[] = [];
 
-	const isTargetable = !!item.CanTargetActor || !!item.CanTargetPosition;
-
 	if (!isShared) {
 		actions.push({
 			key: "use",
@@ -116,29 +116,9 @@ export function ItemSlotDisplay({
 			icon: "icon-[mdi--play]",
 			variant: "primary",
 			disabled: !canUse || !actionService,
-			// Targetable items enter map targeting mode (the drawer auto-closes via
-			// SlotDisplay); the map dispatches use with the chosen target. Otherwise
-			// the use fires immediately.
-			onRun: () => {
-				if (isTargetable) {
-					beginTargeting({
-						allowActor: !!item.CanTargetActor,
-						allowPosition: !!item.CanTargetPosition,
-						label: item.Name,
-						onResolve: (result) =>
-							actionService?.execute("item:use", {
-								actorId: actor.Id,
-								itemId: slot.Id, instanceId: slot.InstanceId,
-								...targetResultToParams(result),
-							}),
-					});
-				} else {
-					actionService?.execute("item:use", {
-						actorId: actor.Id,
-						itemId: slot.Id, instanceId: slot.InstanceId,
-					});
-				}
-			},
+			// Targetable items start map targeting (the drawer auto-closes via
+			// SlotDisplay).
+			onRun: () => actionService && runItemUse(actionService, actor, slot, item),
 		});
 	}
 
@@ -149,11 +129,7 @@ export function ItemSlotDisplay({
 			icon: "icon-[mdi--sword]",
 			variant: "secondary",
 			disabled: !actionService,
-			onRun: () =>
-				actionService?.execute("item:equip", {
-					actorId: actor.Id,
-					itemId: slot.Id, instanceId: slot.InstanceId,
-				}),
+			onRun: () => actionService && equipItemSlot(actionService, actor, slot),
 		});
 	}
 
@@ -164,11 +140,7 @@ export function ItemSlotDisplay({
 			icon: "icon-[mdi--arrow-left]",
 			variant: "secondary",
 			disabled: !actionService,
-			onRun: () =>
-				actionService?.execute("item:unequip", {
-					actorId: actor.Id,
-					itemId: slot.Id, instanceId: slot.InstanceId,
-				}),
+			onRun: () => actionService && unequipItemSlot(actionService, actor, slot),
 		});
 	}
 

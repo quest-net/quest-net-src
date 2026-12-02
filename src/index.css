@@ -116,6 +116,39 @@ body {
 	animation: slide-in 0.3s ease-out;
 }
 
+/* Item/skill card feedback after the user uses it (CollectionView). */
+@keyframes slot-pulse {
+	from {
+		box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary) 55%, transparent);
+	}
+	to {
+		box-shadow: 0 0 0 10px transparent;
+	}
+}
+
+.animate-slot-pulse {
+	animation: slot-pulse 0.8s ease-out forwards;
+}
+
+@keyframes uses-pop {
+	40% {
+		transform: scale(1.2);
+		background-color: var(--color-primary);
+		color: var(--color-primary-content);
+	}
+}
+
+.animate-uses-pop {
+	animation: uses-pop 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.animate-slot-pulse,
+	.animate-uses-pop {
+		animation: none;
+	}
+}
+
 .wiki-halftone {
 	position: relative;
 	overflow: hidden;

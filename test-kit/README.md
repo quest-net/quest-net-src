@@ -16,7 +16,9 @@ Scenarios live in `test-kit/scenarios/`; `new-campaign-terrains.mjs` (run with
 `owned-actors.mjs` covers owned actors, `script-scope.mjs` (`--players 0`)
 covers script `Scope` and the 3.2.0 migration, `item-stacking.mjs`
 (`--players 1`) covers item copy `InstanceId`s (the 3.3.0 migration, exact-copy
-item actions, and identical copies stacking in the Inventory panel), `inspect-tab.mjs` clicks the real
+item actions, and identical copies stacking in the Inventory panel), `quick-actions.mjs`
+(`--players 1`) clicks the inline Use / Use… / Cancel / Equip on Inventory
+cards as a player and checks uses go down, `inspect-tab.mjs` clicks the real
 Party/Overview panels to guard the first inspect landing on the Inspector tab,
 `spawn-displacement.mjs` (`--players 0`) guards an actor bumped by a spawn
 landing beside it rather than at the map center,

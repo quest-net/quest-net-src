@@ -1,6 +1,6 @@
 // components/CollectionView/CollectionView.tsx
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ImageDisplay } from "../../domains/Image/ImageDisplay";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { LocalStorageUtilities } from "../../utils/LocalStorageUtilities";
@@ -22,17 +22,24 @@ export interface CollectionViewItem {
 	badge?: string; // Small badge text (e.g., "∞", "2 turns")
 	badgeColor?: string; // Badge color (DaisyUI classes: badge-primary, badge-success, etc.)
 	quantity?: number; // Stack size; shown as "×N" when above 1
+	/** Uses left / max (max omitted = unlimited); shown as a badge in the grid image. */
+	uses?: { left: number; max?: number };
 	actions?: CollectionAction[];
+	/** Draws the entry with a primary border (e.g. while its targeting is active). */
+	highlighted?: boolean;
+	/** Timestamp of the user's last use of this entry; pulses the entry once. */
+	pulseAt?: number;
 	onClick?: () => void; // Optional click handler for the item itself
 	onEdit?: () => void; // When set, renders a floating edit button (caller gates visibility)
 }
 
-interface CollectionAction {
+export interface CollectionAction {
 	label: string;
 	icon?: string;
 	onClick: () => void;
 	disabled?: boolean;
 	variant?: "primary" | "secondary" | "error" | "ghost";
+	outline?: boolean;
 }
 
 interface CollectionViewProps {
@@ -45,6 +52,8 @@ interface CollectionViewProps {
 	searchPlaceholder?: string;
 	/** Noun used in the count text, e.g. { singular: "skill", plural: "skills" }. Defaults to item/items. */
 	itemNoun?: { singular: string; plural: string };
+	/** Grid cards show only the name (description as its tooltip), badges and actions. */
+	compactGrid?: boolean;
 }
 
 type ViewMode = "grid" | "list";
@@ -63,6 +72,7 @@ export function CollectionView({
 	searchEnabled = false,
 	searchPlaceholder = "Search...",
 	itemNoun = { singular: "item", plural: "items" },
+	compactGrid = false,
 }: CollectionViewProps) {
 	const isMobile = useIsMobile();
 	const [searchQuery, setSearchQuery] = useState("");
@@ -197,7 +207,7 @@ export function CollectionView({
 			) : effectiveViewMode === "grid" ? (
 				<div className="flex flex-wrap gap-4 justify-between">
 					{filteredItems.map((item) => (
-						<CollectionCard key={item.id} item={item} />
+						<CollectionCard key={item.id} item={item} compact={compactGrid} />
 					))}
 					{/* Ghost divs to align last row left */}
 					{[...Array(10)].map((_, i) => (
@@ -241,14 +251,61 @@ function EditButton({ onEdit, label }: EditButtonProps) {
 }
 
 // ============================================================================
+// ACTION BUTTONS + USE FEEDBACK (shared by card and row)
+// ============================================================================
+
+function actionClass(action: CollectionAction): string {
+	const variant =
+		action.variant === "primary"
+			? "btn-primary"
+			: action.variant === "secondary"
+			? "btn-secondary"
+			: action.variant === "error"
+			? "btn-error"
+			: action.outline
+			? ""
+			: "btn-ghost";
+	return `btn btn-sm ${variant}${action.outline ? " btn-outline" : ""}`;
+}
+
+/** One-shot ring around the entry right after the user used it (~0.8s). */
+function UsePulse({ at }: { at?: number }) {
+	if (!at || Date.now() - at > 800) return null;
+	return (
+		<span
+			key={at}
+			className="absolute inset-0 rounded-box pointer-events-none animate-slot-pulse"
+			aria-hidden="true"
+		/>
+	);
+}
+
+/** Re-keys when uses go down, so the badge replays its pop animation. */
+function useUsesPopKey(left: number | undefined): number {
+	const [popKey, setPopKey] = useState(0);
+	const prev = useRef(left);
+	useEffect(() => {
+		if (left !== undefined && prev.current !== undefined && left < prev.current) {
+			setPopKey((k) => k + 1);
+		}
+		prev.current = left;
+	}, [left]);
+	return popKey;
+}
+
+// ============================================================================
 // COLLECTION CARD (Grid View)
 // ============================================================================
 
 interface CollectionCardProps {
 	item: CollectionViewItem;
+	compact: boolean;
 }
 
-function CollectionCard({ item }: CollectionCardProps) {
+function CollectionCard({ item, compact }: CollectionCardProps) {
+	const popKey = useUsesPopKey(item.uses?.left);
+	const outOfUses = item.uses?.left === 0;
+
 	const handleCardClick = (e: React.MouseEvent) => {
 		// Don't trigger if clicking on action buttons
 		if ((e.target as HTMLElement).closest("button")) {
@@ -259,11 +316,14 @@ function CollectionCard({ item }: CollectionCardProps) {
 
 	return (
 		<div
-			className={`card bg-base-100 border-2 border-base-300 w-64 ${
+			className={`card relative bg-base-100 border-2 w-64 ${
+				item.highlighted ? "border-primary ring-3 ring-primary/20" : "border-base-300"
+			} ${
 				item.onClick ? "cursor-pointer hover:border-primary transition-colors" : ""
 			}`}
 			onClick={item.onClick ? handleCardClick : undefined}
 		>
+			<UsePulse at={item.pulseAt} />
 			<figure className="px-4 pt-4 relative">
 				{/* Badge — top-right normally, shifted left when the edit button claims the corner */}
 				{item.badge && (
@@ -286,7 +346,11 @@ function CollectionCard({ item }: CollectionCardProps) {
 				)}
 
 				{/* Square container with fixed aspect ratio */}
-				<div className="w-full aspect-square bg-base-200 rounded-lg overflow-hidden flex items-center justify-center">
+				<div
+					className={`w-full aspect-square bg-base-200 rounded-lg overflow-hidden flex items-center justify-center transition-opacity ${
+						outOfUses ? "opacity-50" : ""
+					}`}
+				>
 					{item.imageId ? (
 						<ImageDisplay
 							imageId={item.imageId}
@@ -303,6 +367,17 @@ function CollectionCard({ item }: CollectionCardProps) {
 						<span className="icon-[mdi--image-off] w-12 h-12 opacity-70"></span>
 					)}
 				</div>
+				{item.uses && (
+					<span
+						key={popKey}
+						className={`badge badge-sm font-bold absolute bottom-2 left-6 z-10 ${
+							outOfUses ? "badge-ghost text-base-content/60" : "badge-neutral"
+						} ${popKey ? "animate-uses-pop" : ""}`}
+						title="Uses left"
+					>
+						{item.uses.left}/{item.uses.max ?? "∞"}
+					</span>
+				)}
 				{item.quantity !== undefined && item.quantity > 1 && (
 					<span className="badge badge-neutral font-bold absolute bottom-2 right-6 z-10">
 						×{item.quantity}
@@ -310,52 +385,58 @@ function CollectionCard({ item }: CollectionCardProps) {
 				)}
 			</figure>
 
-			<div className="px-4 py-1">
-				<h3 className="card-title text-center justify-center text-base">
+			<div className={compact ? "px-4 pt-2 pb-4" : "px-4 py-1"}>
+				<h3
+					className="font-bold text-base text-center truncate"
+					title={compact ? item.description || item.label : item.label}
+				>
 					{item.label}
 				</h3>
 
-				{/* Details */}
-				{item.details && (
-					<p className="text-md text-center">{item.details}</p>
+				{!compact && (
+					<>
+						{/* Details */}
+						{item.details && (
+							<p className="text-md text-center">{item.details}</p>
+						)}
+
+						{/* Description - fixed height with ellipsis */}
+						<div className="min-h-10">
+							{item.description && (
+								<p className="text-sm text-center line-clamp-2 opacity-70">
+									{item.description}
+								</p>
+							)}
+						</div>
+					</>
 				)}
 
-				{/* Description - fixed height with ellipsis */}
-				<div className="min-h-10">
-					{item.description && (
-						<p className="text-sm text-center line-clamp-2 opacity-70">
-							{item.description}
-						</p>
-					)}
-				</div>
-
-				{/* Actions */}
+				{/* Actions — one row: the first grows, the rest are icon-only squares */}
 				{item.actions && item.actions.length > 0 && (
-					<div className="card-actions justify-center flex-col gap-2 mt-2">
-						{item.actions.map((action, index) => (
-							<button
-								key={index}
-								onClick={(e) => {
-									e.stopPropagation();
-									action.onClick();
-								}}
-								disabled={action.disabled}
-								className={`btn btn-sm w-full ${
-									action.variant === "primary"
-										? "btn-primary"
-										: action.variant === "secondary"
-										? "btn-secondary"
-										: action.variant === "error"
-										? "btn-error"
-										: "btn-ghost"
-								}`}
-							>
-								{action.icon && (
-									<span className={`${action.icon} w-4 h-4 mr-1`} />
-								)}
-								{action.label}
-							</button>
-						))}
+					<div className="flex gap-2 mt-2">
+						{item.actions.map((action, index) => {
+							const iconOnly = index > 0 && !!action.icon;
+							return (
+								<button
+									key={index}
+									onClick={(e) => {
+										e.stopPropagation();
+										action.onClick();
+									}}
+									disabled={action.disabled}
+									className={`${actionClass(action)} ${
+										iconOnly ? "btn-square" : "flex-1"
+									}`}
+									title={action.label}
+									aria-label={action.label}
+								>
+									{action.icon && (
+										<span className={`${action.icon} w-4 h-4`} />
+									)}
+									{!iconOnly && action.label}
+								</button>
+							);
+						})}
 					</div>
 				)}
 			</div>
@@ -382,11 +463,14 @@ function CollectionRow({ item }: CollectionRowProps) {
 
 	return (
 		<div
-			className={`card card-side bg-base-100 border-2 border-base-300 p-4 relative ${
+			className={`card card-side bg-base-100 border-2 p-4 relative ${
+				item.highlighted ? "border-primary ring-3 ring-primary/20" : "border-base-300"
+			} ${
 				item.onClick ? "cursor-pointer hover:border-primary transition-colors" : ""
 			}`}
 			onClick={item.onClick ? handleRowClick : undefined}
 		>
+			<UsePulse at={item.pulseAt} />
 			{/* Floating edit button in top-right corner */}
 			{item.onEdit && (
 				<EditButton onEdit={item.onEdit} label={item.label} />
@@ -394,7 +478,11 @@ function CollectionRow({ item }: CollectionRowProps) {
 
 			<div className="flex gap-4 flex-1 items-center">
 				{/* Image/Icon */}
-				<div className="w-32 h-32 bg-base-200 rounded-lg overflow-hidden flex items-center justify-center shrink-0">
+				<div
+					className={`w-32 h-32 bg-base-200 rounded-lg overflow-hidden flex items-center justify-center shrink-0 transition-opacity ${
+						item.uses?.left === 0 ? "opacity-50" : ""
+					}`}
+				>
 					{item.imageId ? (
 						<ImageDisplay
 							imageId={item.imageId}
@@ -451,16 +539,9 @@ function CollectionRow({ item }: CollectionRowProps) {
 									action.onClick();
 								}}
 								disabled={action.disabled}
-								className={`btn btn-sm ${
-									action.variant === "primary"
-										? "btn-primary"
-										: action.variant === "secondary"
-										? "btn-secondary"
-										: action.variant === "error"
-										? "btn-error"
-										: "btn-ghost"
-								}`}
+								className={actionClass(action)}
 								title={action.label}
+								aria-label={action.label}
 							>
 								{action.icon && (
 									<span className={`${action.icon} w-4 h-4`} />
