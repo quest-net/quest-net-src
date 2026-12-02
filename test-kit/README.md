@@ -51,6 +51,10 @@ stands the actor in a lab of walls, roofs, a pit and an upper floor and sweeps
 resolution (512 / 1024 / 2048) with 35 tokens and 2048px portraits:
 load blocking, frame times and texture memory (report in
 `test-kit/out/token-res-bench.json`).
+`use-fx.mjs` has a player drink a potion and cast Fireball on a goblin, on a
+tile and on a hidden goblin, and checks the DM and both players draw the
+item/skill use map effect (no arc or number toward a target a player can't see),
+with mid-flight and after-impact screenshots.
 `player-sync.mjs` guards players patching state into their existing campaign
 (an item the DM gives appears in the open Inventory panel; after a burst of
 mixed actions each player's campaign equals the DM's sanitized one).
