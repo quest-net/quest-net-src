@@ -327,14 +327,16 @@ export const THREE_D_USE_FX = {
 	TARGET_RING_PALE: 0.55,
 	// Dotted arc from user to target.
 	ARC_MS: 1100,
-	ARC_OPACITY: 0.55,
+	ARC_OPACITY: 0.7,
+	/** Screen width of the dashed arc (Line2), a touch over the movement route's 2px. */
+	ARC_WIDTH_PX: 2.5,
 	ARC_SEGMENTS: 32,
 	ARC_START_Y: 0.5,
 	ARC_END_Y: 0.5,
 	ARC_APEX_BASE: 0.6,
 	ARC_APEX_PER_TILE: 0.18,
-	ARC_DASH_SIZE: 0.08,
-	ARC_GAP_SIZE: 0.1,
+	ARC_DASH_SIZE: 0.14,
+	ARC_GAP_SIZE: 0.12,
 	TRAVEL_MS: 450,
 	DOT_RADIUS: 0.06,
 	// Flash on the target when the dot lands.

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { ThreeDSceneResources } from "../Actors3D/actorTokenTypes";
 import type { StatFloater } from "../hooks/useStatChangeFloaters";
 import { THREE_D_STAT_FLOATER as FLOATER } from "../threeDMapConstants";
+import { rollNumbersByActor } from "../UseFx3D/ThreeDUseFxLayer";
 
 interface ThreeDStatFloaterLayerProps {
 	resources: ThreeDSceneResources;
@@ -27,6 +28,10 @@ export function ThreeDStatFloaterLayer({ resources, floaters }: ThreeDStatFloate
 	useEffect(() => {
 		const box = new THREE.Box3();
 		const anchor = new THREE.Vector3();
+		const rollTop = new THREE.Vector3();
+		// Px each floater is lifted to clear a roll number on the same token. Only
+		// ever grows, so the floater doesn't drop back when the roll fades out.
+		const lifts = new Map<string, number>();
 		const tick = (now: number) => {
 			const rowsByActor = new Map<string, number>();
 			const { clientWidth, clientHeight } = resources.domElement;
@@ -44,6 +49,7 @@ export function ThreeDStatFloaterLayer({ resources, floaters }: ThreeDStatFloate
 				);
 				if (!pick || progress >= 1) {
 					element.hidden = true;
+					lifts.delete(floater.key);
 					continue;
 				}
 				box.setFromObject(pick);
@@ -58,7 +64,18 @@ export function ThreeDStatFloaterLayer({ resources, floaters }: ThreeDStatFloate
 				const t = Math.max(0, progress);
 				const rise = FLOATER.RISE_PX * (1 - (1 - t) * (1 - t));
 				const x = (anchor.x + 1) * clientWidth / 2;
-				const y = (1 - anchor.y) * clientHeight / 2 -
+				const tokenTop = (1 - anchor.y) * clientHeight / 2;
+				// A roll number over this token (UseFx3D): stack above it, not on it.
+				let lift = lifts.get(floater.key) ?? 0;
+				const roll = rollNumbersByActor.get(floater.actorId);
+				if (roll) {
+					rollTop.copy(roll.position);
+					rollTop.y += roll.scale.y / 2;
+					rollTop.project(resources.camera);
+					lift = Math.max(lift, tokenTop - (1 - rollTop.y) * clientHeight / 2);
+					lifts.set(floater.key, lift);
+				}
+				const y = tokenTop - lift -
 					FLOATER.BASE_GAP_PX - row * FLOATER.LINE_HEIGHT_PX - rise;
 				element.hidden = false;
 				element.style.opacity = String(

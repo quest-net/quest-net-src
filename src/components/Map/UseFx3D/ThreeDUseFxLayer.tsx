@@ -4,6 +4,9 @@
 // Driven by useActiveUseEffects (the use's log entry); purely visual, nothing synced.
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { Line2 } from "three/examples/jsm/lines/Line2.js";
+import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import type { Character } from "../../../domains/Character/Character";
 import type { Entity } from "../../../domains/Entity/Entity";
 import type { Position } from "../../../domains/Actor/Actor";
@@ -28,13 +31,15 @@ interface UseFxVisual {
 	/** Delay before the target-side parts start (0 for a self use). */
 	impactAt: number;
 	sourceRing?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-	arc?: THREE.Line<THREE.BufferGeometry, THREE.LineDashedMaterial>;
+	arc?: Line2;
 	dot?: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
 	curve?: THREE.QuadraticBezierCurve3;
 	flash?: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
 	targetRing?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
 	number?: THREE.Sprite;
 	numberBaseY: number;
+	/** The actor whose token the roll floats over (none for a tile target). */
+	numberActorId?: string;
 	group: THREE.Group;
 }
 
@@ -174,12 +179,18 @@ function createUseFxVisual(
 		const apex = start.clone().lerp(end, 0.5);
 		apex.y = Math.max(start.y, end.y) + FX.ARC_APEX_BASE + start.distanceTo(end) * FX.ARC_APEX_PER_TILE;
 		const curve = new THREE.QuadraticBezierCurve3(start, apex, end);
-		const arc = new THREE.Line(
-			new THREE.BufferGeometry().setFromPoints(curve.getPoints(FX.ARC_SEGMENTS)),
-			new THREE.LineDashedMaterial({
+		// Line2 (like the movement route) so the arc has a real pixel width;
+		// a plain THREE.Line is always 1px and vanished into the terrain.
+		const geometry = new LineGeometry();
+		geometry.setPositions(curve.getPoints(FX.ARC_SEGMENTS).flatMap((p) => p.toArray()));
+		const arc = new Line2(
+			geometry,
+			new LineMaterial({
 				color,
+				linewidth: FX.ARC_WIDTH_PX,
 				transparent: true,
 				opacity: FX.ARC_OPACITY,
+				dashed: true,
 				dashSize: FX.ARC_DASH_SIZE,
 				gapSize: FX.ARC_GAP_SIZE,
 				depthWrite: false,
@@ -220,6 +231,7 @@ function createUseFxVisual(
 		visual.numberBaseY = numberAt.y + (targetActor || !hasTarget ? FX.NUMBER_BASE_Y : FX.NUMBER_BASE_Y * 0.5);
 		visual.number.position.set(numberAt.x, visual.numberBaseY, numberAt.z);
 		visual.number.visible = false;
+		visual.numberActorId = targetActor?.Id ?? (hasTarget ? undefined : source?.Id);
 		group.add(visual.number);
 	}
 	return visual;
@@ -275,6 +287,12 @@ function disposeVisual(v: UseFxVisual): void {
 	}
 }
 
+/**
+ * Roll numbers currently over a token, by actor id. The stat floater layer
+ * reads it to stack "-21 Health" above the roll instead of on top of it.
+ */
+export const rollNumbersByActor = new Map<string, THREE.Sprite>();
+
 /** What each effect drew, by log entry id, for test-kit/scenarios/use-fx.mjs. */
 function recordForTestKit(id: string, v: UseFxVisual): void {
 	const log = ((window as any).__qnUseFx ??= {});
@@ -315,6 +333,7 @@ export function ThreeDUseFxLayer({
 			if (!visual) continue;
 			visuals.push(visual);
 			root.add(visual.group);
+			if (visual.number && visual.numberActorId) rollNumbersByActor.set(visual.numberActorId, visual.number);
 			if (import.meta.env.DEV) recordForTestKit(effect.id, visual);
 		}
 		if (visuals.length === 0) return;
@@ -329,7 +348,12 @@ export function ThreeDUseFxLayer({
 		return () => {
 			resources.animationCallbacks.delete(tick);
 			resources.scene.remove(root);
-			for (const v of visuals) disposeVisual(v);
+			for (const v of visuals) {
+				if (v.numberActorId && rollNumbersByActor.get(v.numberActorId) === v.number) {
+					rollNumbersByActor.delete(v.numberActorId);
+				}
+				disposeVisual(v);
+			}
 		};
 	}, [resources, terrain, entries, characters, entities]);
 
