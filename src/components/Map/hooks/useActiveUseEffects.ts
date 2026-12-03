@@ -14,6 +14,8 @@ export interface ActiveUseEffect {
 	id: string;
 	/** Local time this peer first saw the entry; the animation clock. */
 	startedAt: number;
+	/** Skills take the user's token colour; items stay neutral. */
+	kind: "item" | "skill";
 	sourceActorId?: string;
 	targetActorId?: string;
 	targetPosition?: Position;
@@ -56,6 +58,7 @@ export function useActiveUseEffects(): ActiveUseEffect[] {
 			out.push({
 				id: entry.Id,
 				startedAt,
+				kind: entry.Use.kind,
 				sourceActorId: entry.ActorId,
 				targetActorId: target,
 				targetPosition: target ? undefined : entry.Use.targetPosition,

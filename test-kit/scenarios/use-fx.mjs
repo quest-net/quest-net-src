@@ -114,6 +114,8 @@ export default async function useFx(kit) {
 			ctl.update();
 		}, { a: aria, g: ids.goblin });
 	}
+	// THREE_D_USE_FX.ITEM_COLOR as the ring's hex.
+	const ITEM_COLOR = "#e6e2d8";
 	const countUses = () => dm.state((c) => c.Log.filter((l) => l.Use).length);
 	// Fireball has one use; the DM refills it before each extra cast.
 	const refill = () =>
@@ -132,6 +134,7 @@ export default async function useFx(kit) {
 		assert.equal(v.sourceRing, true, `${peer}: ring at Aria`);
 		assert.equal(v.arc, false, `${peer}: no arc on a self use`);
 		assert.equal(v.number, entry.Use.total, `${peer}: roll total shown`);
+		assert.equal(v.color, ITEM_COLOR, `${peer}: items stay neutral`);
 	}
 
 	// --- Targeted: Fireball on Goblin [A] -> ring, arc, target, number ----------
@@ -141,12 +144,13 @@ export default async function useFx(kit) {
 	assert.equal(entry.TargetId, ids.goblin);
 	seen = await shootAll(kit, entry.Id, "use-fx-fireball");
 	console.log("fireball:", JSON.stringify(seen));
-	for (const [peer, v] of Object.entries(seen)) {
+	for (const [peer, { color, ...v }] of Object.entries(seen)) {
 		assert.deepEqual(
 			v,
 			{ sourceRing: true, arc: true, target: true, number: entry.Use.total },
 			`${peer}: full targeted effect`
 		);
+		assert.notEqual(color, ITEM_COLOR, `${peer}: skills take Aria's token colour`);
 	}
 
 	// --- Tile target: Fireball on an empty tile -> arc to the tile ------------
@@ -158,7 +162,7 @@ export default async function useFx(kit) {
 	assert.deepEqual(entry.Use.targetPosition, tile);
 	seen = await shootAll(kit, entry.Id, "use-fx-tile");
 	console.log("tile:", JSON.stringify(seen));
-	for (const [peer, v] of Object.entries(seen)) {
+	for (const [peer, { color, ...v }] of Object.entries(seen)) {
 		assert.deepEqual(
 			v,
 			{ sourceRing: true, arc: true, target: true, number: entry.Use.total },
@@ -179,8 +183,9 @@ export default async function useFx(kit) {
 	seen = await shootAll(kit, entry.Id, "use-fx-hidden");
 	console.log("hidden target:", JSON.stringify(seen));
 	assert.equal(seen.DM.target, true, "DM still sees the hidden target end");
+	const { color: _color, ...p2Seen } = seen[p2.name];
 	assert.deepEqual(
-		seen[p2.name],
+		p2Seen,
 		{ sourceRing: true, arc: false, target: false, number: null },
 		"P2: Aria's ring only"
 	);

@@ -159,7 +159,8 @@ function createUseFxVisual(
 	const sourcePos = source ? groundOf(source.Position, terrain) : undefined;
 	if (!sourcePos && !targetPos) return null;
 
-	const color = source ? actorColor(source) : new THREE.Color(0xffffff);
+	const color =
+		effect.kind === "skill" && source ? actorColor(source) : new THREE.Color(FX.ITEM_COLOR);
 	const group = new THREE.Group();
 	const visual: UseFxVisual = {
 		startedAt: effect.startedAt,
@@ -302,6 +303,9 @@ function recordForTestKit(id: string, v: UseFxVisual): void {
 		arc: !!v.arc,
 		target: !!v.targetRing,
 		number: v.number ? Number((v.number.material as THREE.SpriteMaterial).map?.userData.total) : null,
+		color: v.sourceRing
+			? `#${(v.sourceRing.material as THREE.MeshBasicMaterial).color.getHexString()}`
+			: null,
 	};
 }
 

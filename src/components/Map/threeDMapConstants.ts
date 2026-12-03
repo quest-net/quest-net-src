@@ -314,6 +314,8 @@ export const THREE_D_USE_FX = {
 	FRESH_WINDOW_MS: 4000,
 	/** Whole effect lifetime; must cover the latest-ending part below. */
 	DURATION_MS: 2000,
+	/** Item uses (and skills with no visible user); skills use the token colour. */
+	ITEM_COLOR: 0xe6e2d8,
 	TILE_Y_OFFSET: 0.02,
 	RENDER_ORDER: 172,
 	// Ring at the user (and the pale ring at the target).
